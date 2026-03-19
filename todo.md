@@ -16,7 +16,7 @@
 - [ ] re-check virtual environment 
 - [ ] streamline requirement installation stuff 
 
-## Other environments 
+## Other environments (no rush)
 
 - [ ] check it run with other window managers (virtual machine) 
 	- [x] cinnamon/mate based on x11
