@@ -42,7 +42,7 @@ chmod +x $base/bin/tubes.sh
 
 if gr.ask "make 'tubes' alias?"; then 
 	if ! grep $HOME/.bashrc -e "tubes.sh"; then 
-		echo -e "\nalias=$base/bin/tubes.sh\n" >> $HOME/.bashrc 
+		echo -e "\nalias tubes=$base/bin/tubes.sh\n" >> $HOME/.bashrc 
 	fi
 	alias_made=true
 fi
@@ -64,7 +64,7 @@ gr.msg -n "try: "
 if [[ $alias_made ]] ; then 
 	gr.msg -h "'tubes kingston wall'"
 else
-	gr.msg -h "'$base/tubes.sh laila kinnunen'"
+	gr.msg -h "'$base/bin/tubes.sh laila kinnunen'"
 fi
 
 

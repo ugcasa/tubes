@@ -79,56 +79,53 @@ youtube.help () {
     gr.msg -v2
     gr.msg -v1 "Commands: " -c white
     gr.msg -v2
-    gr.msg -v1 "  play <id|url>           play media from stream"
+    gr.msg -v1 "  play <id|url>           play media from stream (BROKEN!)"
     gr.msg -v1 "  get <ids|url>           download list of media to media folder "
     gr.msg -v1 "  list <search string>    play list of search results, no video playback"
-    gr.msg -v3 "  song <id|url>           download audio to audio folder "
+    #gr.msg -v3 "  song <id|url>           download audio to audio folder "
     gr.msg -v3 "  search <string>         search, printout list of results "
     gr.msg -v1 "  install                 install requirements"
     gr.msg -v1 "  uninstall               remove requirements "
+    gr.msg -v1 "  upgrade                 upgrades (run this if stops working)"
     gr.msg -v1 "  help                    this help window"
     gr.msg -v2
-    gr.msg -v1 "Options: " -c white
+    # gr.msg -v1 "Options: " -c white
+    # gr.msg -v2
+    # gr.msg -v1 "   --video          optimized for video quality and play"
+    # gr.msg -v1 "   --audio          optimized for audio quality, play without video screen"
+    # gr.msg -v1 "   --continue       if result is list start to play it and continue to do so "
+    # gr.msg -v1 "   --loop           play it forever"
+    # gr.msg -v1 "   --save           save media, audio is converted to mp3"
+    gr.msg -v1 "Examples: " -c white
     gr.msg -v2
-    gr.msg -v1 "   --video          optimized for video quality and play"
-    gr.msg -v1 "   --audio          optimized for audio quality, play without video screen"
-    gr.msg -v1 "   --continue       if result is list start to play it and continue to do so "
-    gr.msg -v1 "   --loop           play it forever"
-    gr.msg -v1 "   --save           save media, audio is converted to mp3"
+    gr.msg -v1 "  tubes get https://www.youtube.com/watch?v=z9PWGAxy5zU" 
+    gr.msg -v1 "  tubes get 3l65TSnK8h4" 
+    gr.msg -v1 "  tubes play r9Qma8tpSeE      <- some issues for now" 
+    gr.msg -v1 "  tubes nyan cat "
+    gr.msg -v1 "  tubes juna kulkee taas "
+    gr.msg -v1 "  tubes mitä kuuluu marja leena"
+    gr.msg -v1 "  tubes upgrade  # fixes 9/10 times when youtube changes something "
     gr.msg -v2
-
     # own function to able player menu access for menu player function
     gr.player_help
 
-    gr.msg -v1 " Fist source script file 'source youtube.sh' and then run functions 'youtube.status'"
-    gr.msg -v2
-    gr.msg -v3 "  youtube.help                printout help "
-    gr.msg -v3 "  youtube.main                main command parser "
-    gr.msg -v3 "  youtube.status              status oneliner "
-    gr.msg -v3 "  youtube.options             command line option parser"
-    gr.msg -v3 "  youtube.rc                  lift configuratios to environment "
-    gr.msg -v3 "  youtube.search              search tool "
-    gr.msg -v3 "  youtube.firefox_cookies     get cookies from browser to sync google account"
-    gr.msg -v3 "  youtube.search_n_play       search menu "
-    gr.msg -v3 "  youtube.get_media           donwload media by url or id"
-    gr.msg -v3 "  youtube.get_audio           donwload audio by url or id"
-    gr.msg -v3 "  youtube.play                seach an select first hit to play"
-    gr.msg -v3 "  youtube.upgrade             updrade yt-dlp and python lib"
-    gr.msg -v3 "  youtube.install             install needed softeare and libs"
-    gr.msg -v3 "  youtube.uninstall           remove installation"
-    gr.msg -v3
-    gr.msg -v1 "Examples: " -c white
-    gr.msg -v2
-    gr.msg -v1 "  tubes get https://www.youtube.com/watch?v=eF1D-W27Wzg"
-    gr.msg -v1 "  tubes play eF1D-W27Wzg"
-    gr.msg -v1 "  tubes search nyan cat "
-    gr.msg -v1 "  tubes juna kulkee taas "
-    gr.msg -v2
-    gr.msg -v2 "Aliases:" -c white
-    gr.msg -v2 " 'tube' and 'tubes' are present"
-    gr.msg -v2
-    gr.msg -v1 "  tube eF1D-W27Wzg"
-    gr.msg -v1 "  tubes mitä kuuluu marja leena"
+    # gr.msg -v1 " Fist source script file 'source youtube.sh' and then run functions 'youtube.status'"
+    # gr.msg -v2
+    # gr.msg -v3 "  youtube.help                printout help "
+    # gr.msg -v3 "  youtube.main                main command parser "
+    # gr.msg -v3 "  youtube.status              status oneliner "
+    # gr.msg -v3 "  youtube.options             command line option parser"
+    # gr.msg -v3 "  youtube.rc                  lift configuratios to environment "
+    # gr.msg -v3 "  youtube.search              search tool "
+    # gr.msg -v3 "  youtube.firefox_cookies     get cookies from browser to sync google account"
+    # gr.msg -v3 "  youtube.search_n_play       search menu "
+    # gr.msg -v3 "  youtube.get_media           donwload media by url or id"
+    # gr.msg -v3 "  youtube.get_audio           donwload audio by url or id"
+    # gr.msg -v3 "  youtube.play                seach an select first hit to play"
+    # gr.msg -v3 "  youtube.upgrade             updrade yt-dlp and python lib"
+    # gr.msg -v3 "  youtube.install             install needed softeare and libs"
+    # gr.msg -v3 "  youtube.uninstall           remove installation"
+    # gr.msg -v3
     gr.msg -v2
 }
 
@@ -186,7 +183,7 @@ youtube.main () {
             ;;
 
         play)
-            youtube.search_n_play ${module_command[@]}
+            youtube.search_n_play ${module_command[@]:1}
             ;;
 
         *) 
@@ -1549,7 +1546,6 @@ youtube.install() {
     shift 
 
     local apt_require=(python3-venv mpv ffmpeg detox python3-pip jq pipx tiv python3-full)
-    local pip_require=(yotube_search)
 
     case $command in 
         
@@ -1640,6 +1636,12 @@ youtube.uninstall(){
     gr.msg -c green "uninstalled"
     rm $youtube_data/installed
 }
+
+if [[ "$1" == "help" ]]; then 
+    GRBL_VERBOSE=3
+    youtube.help 
+    exit 0        
+fi 
 
 # get configs and set variables
 youtube.rc
