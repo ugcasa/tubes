@@ -1,22 +1,24 @@
 #!/bin/bash
 # grbl common functions
 # collection of functions be sourced every time module needs it
-# casa@ujo.guru 2019 - 2023
+# casa@ujo.guru 2019 - 2026
 
 __config=$(readlink --canonicalize --no-newline $BASH_SOURCE)
 
-gr.dump () {
-# dump environmental status to file
-    # TBD revisit this
-    local _dump=/tmp/$USER/GRBL_dump
-    echo "core dumped to $_dump"
-    set > "$_dump"
-    echo "environment  lines $(set | wc | xargs)"  >> "$_dump"
-    getconf -a | grep ARG_MAX >> "$_dump"
-    true | xargs --show-limits >> "$_dump"
-    exit 0
-}
+## Add common variables here
 
+export GRBL_FORMAT_TIMESTAMP='%Y%m%d%H%M%S'
+export GRBL_FORMAT_LOGSTAMP='%Y%m%d_%H%M%S'
+export GRBL_FORMAT_NICE='%-d.%-m.%Y %H:%M:%S'
+export GRBL_FORMAT_STAMP='%Y-%m-%d %H:%M'
+export GRBL_FORMAT_DATE='%-d.%-m.%Y'
+export GRBL_FORMAT_TIME='%H:%M:%S'
+export GRBL_FORMAT_FILE_DATE='%Y%m%d'
+export GRBL_FORMAT_FILE_TIME='%H%M%S'
+export GRBL_SOUND_ENABLED=
+export GRBL_SPEECH_ENABLED=
+
+## Common fucntions 
 
 gr.ts () {
 # returns current timestamp in different formats
@@ -30,70 +32,6 @@ gr.ts () {
     esac
     printf "$_timestamp"
 }
-
-
-gr.poll () {
-# get polling order
-
-    local _to_find="$1"
-    local i=0
-    #source "$HOME/.grblrc"
-
-    for val in ${GRBL_DAEMON_POLL_ORDER[@]} ; do
-        ((i++))
-        #echo "$i: $val"
-        if [[ "$val" == "$_to_find" ]] ; then break ; fi
-    done
-
-    if [[ "$i" -gt "${#GRBL_DAEMON_POLL_ORDER[@]}" ]] ; then
-        echo "NA"
-        return 1
-    else
-        echo $i
-        return 0
-    fi
-}
-
-
-gr.source () {
-# source only wanted functions to save environment space
-
-    gr.msg "TBD, how to detect end function, read till }?"
-    return 0
-
-    # local file=$1 ; shift
-    # local functions=($@)
-
-    # # use ram disk as a temp to avoid ssd wear out and might be little faster?
-    # if df -T | grep /dev/shm >/dev/null; then
-    #     gtemp=/dev/shm/grbl
-    # else
-    #     gtemp=/tmp/$USER/grbl
-    # fi
-
-    # if ! [[ -d $gtemp ]] ; then
-    #     mkdir -p $gtemp
-    # fi
-    # echo "script: $GRBL_BIN/$file, temp_folder: $gtemp"
-    # for function in ${functions[@]} ; do
-    #     sed -n "/$function ()/,/$'\n'    }/p" $GRBL_BIN/$file >> $gtemp/functions.sh
-    # done
-
-    # source $gtemp/functions.sh
-    # rm $gtemp/functions.sh
-}
-
-gr.ok () {
-# printout ok sing defined in system.cfg chapter [sing]
-    gr.msg -c green "$GRBL_SING_OK"
-}
-
-gr.error () {
-# printout ok sing defined in system.cfg chapter [sing]
-    gr.msg -c yellow "$GRBL_SING_ERROR"
-}
-
-
 
 gr.msg () {
 # function for output messages and make log notifications
@@ -142,7 +80,7 @@ gr.msg () {
             -V ) _verbose_limiter=$2                        ; shift 2 ;;
             -v ) _verbose_trigger=$2                        ; shift 2 ;;
             -m ) _mqtt_topic="$2"                           ; shift 2 ;;
-            -q ) _mqtt_topic="$GRBL_HOSTNAME/$2"            ; shift 2 ;;
+            -q ) _mqtt_topic="$(hostname)/$2"               ; shift 2 ;;
             -k ) _indicator_key=$2                          ; shift 2 ;;
 
             -l ) _logging=true
@@ -223,8 +161,6 @@ gr.msg () {
 
     # -k) set corsair key is '-k <key>' used
     if [[ $_indicator_key ]] && [[ $GRBL_CORSAIR_ENABLED ]]; then
-        # TBD: check corsair (or other kb led) module installed
-        #      now in corsair is part of core what it should not to be
         source corsair.sh
         if [[ "$_color" == "reset" ]] ; then
             corsair.main reset "$_indicator_key"
@@ -275,13 +211,12 @@ gr.msg () {
     fi
 
     # -c) color printout
-    if [[ $GRBL_COLOR ]] && ! [[ $GRBL_VERBOSE -eq 0 ]]; then
+    if [[ $GRBL_COLOR ]] && [[ $GRBL_VERBOSE -gt 0 ]]; then
         printf "$_pre_newline$_color_code%s%-${_column_width}s$_newline\033[0m$_return" "${_timestamp}" "${_message:0:$_message_length}"
     else
         # *) normal printout without formatting
         printf "$_pre_newline%s%-${_column_width}s$_newline$_return" "${_timestamp}" "${_message:0:$_message_length}"
     fi
-
 
     if [[ $_say ]] && [[ $GRBL_SOUND_ENABLED ]] && [[ $GRBL_SPEECH_ENABLED ]] || [[ $GRBL_SPEAK ]]; then
 
@@ -303,185 +238,6 @@ gr.msg () {
     [[ $_exit ]] && exit $_exit
 
     return 0
-}
-
-#test
-# export GRBL_VERBOSE=2
-# export GRBL_COLOR=true
-# source ~/code/grbl/core/common.sh
-# t1 () {
-#     gr.msg -e1 "vittu"
-# }
-# t1
-
-gr.commands() {
-# make list separated by spaces to case validator list first item is "core", juts deal with it ;)
-
-    #local temp=($@)
-    local separator=' '
-    local modules=$(cat $GRBL_CFG/installed.modules)
-    local core=$(cat $GRBL_CFG/installed.core)
-    local list=($core $modules)
-    local mods=
-
-    case $1 in
-        --bar) separator='|'; shift;;
-        --semicom) separator=';'; shift;;
-        --comma) separator=','; shift;;
-        --line) separator='-'; shift;;
-        --space) separator=' '; shift;;
-        --fot) separator='.'; shift;;
-        --newline|enter) separator=$'\n'; shift;;
-    esac
-
-    for (( i = 0; i < ${#list[@]}; i++ )); do
-
-        if [[ $mods ]] ; then
-            mods="${mods}${separator}${list[$i]}"
-        else
-            mods="${list[$i]}"
-        fi
-    done
-
-    #echo "'@("$mods")'"
-    printf "%s\n" "$mods"
-}
-
-gr.cut() {
-# cut by spaces
-    local temp=($@)
-    for (( i = 0; i < ${#temp[@]}; i++ )); do
-        echo ${temp[$i]}
-    done
-}
-
-# gr.emsg () {
-# # dond know what this is, remove
-#     printf "$_color_code%s%-${_column_width}s$_newline\033[0m$_return" "${_timestamp}" "${_message:0:$_message_length}"
-#     $@
-# }
-
-gr.end () {
-# stop blinking in next cycle
-
-    local key="caps"
-    [[ $1 ]] && key=$1 ; shift
-
-    [[ -f /tmp/$USER/blink_$key ]] && rm /tmp/$USER/blink_$key
-    sleep 1
-    return 0
-}
-
-gr.blink () {
-# bliks corsair keyboard keys
-    local key="caps"
-    local mood="panic"
-    [[ $1 ]] && key=$1; shift
-    [[ $1 ]] && mood=$1; shift
-    $GRBL_CALL corsair indicate $mood $key
-}
-
-gr.ind () {
-# indicate status by message, voice  and keyboard indicators
-
-    local _timestamp=
-    local _mqtt_topic="/status/$(hostname)"
-    local _indicator_key="caps"
-    local _color="black"
-    local _status="message"
-    local _message=""
-
-    # parse arguments
-    TEMP=`getopt --long -o "tlnhNx:w:V:v:c:C:q:k:m:" "$@"`
-    eval set -- "$TEMP"
-
-    while true ; do
-        case "$1" in
-            -t ) _timestamp="$(date +$GRBL_FORMAT_TIME) "   ; shift ;;
-            -m ) _message="$2 "                             ; shift 2 ;;
-            -k ) _indicator_key=$2                          ; shift 2 ;;
-            -c ) _color=$2                                  ; shift 2 ;;
-             * ) break
-        esac
-    done
-    # --) check message for long parameters (don't remember why like this)
-    local _arg="$@"
-    [[ "$_arg" != "--" ]] && _status="${_arg#* }"
-
-    # gr.debug "_timestamp:$_timestamp"
-    # gr.debug "_mqtt_topic:$_mqtt_topic"
-    # gr.debug "_indicator_key:$_indicator_key"
-    # gr.debug "_color:$_color"
-    # gr.debug "_status:$_status"
-    # gr.debug "_message:$_message"
-
-    if ! [[ $_status ]] ; then
-        return 0
-    fi
-
-    if [[ $GRBL_CORSAIR_ENABLED ]] && [[ $_indicator_key ]] ; then
-        source corsair.sh
-        corsair.main indicate $_status $_indicator_key
-    fi
-
-    if [[ $_message ]] ; then
-
-        if [[ $_color ]] ; then
-            gr.msg -v3 -c $_color "$timestamp$_status: $_message"
-        else
-            gr.msg -v3 "$timestamp$_status: $_message"
-        fi
-
-        if [[ $GRBL_MQTT_ENABLED ]] && [[ $_mqtt_topic ]] ; then
-            source mqtt.sh
-            #mqtt.pub $_mqtt_topic $_message
-            mqtt.pub $_mqtt_topic "$timestamp$_status $_message"
-        fi
-    fi
-
-    if [[ $GRBL_SOUND_ENABLED ]] ; then
-
-        # TBD source sound.sh
-        # TBD sound.main nnn
-
-        [[ $_message ]] || _message=$_status
-
-        case $_status in
-            say)            espeak -p 85 -s 130 -v en "$_message" ;;
-            done)           espeak -p 100 -s 120 -v en "$_message done! " ;;
-            available)      espeak -p 100 -s 130 -v en "$_message" ;;
-            recovery)       espeak -p 85 -s 130 -v en "recovering $_message" ;;
-            working)        espeak -p 85 -s 130 -v en "working... $_message" ;;
-            pause)          espeak -p 85 -s 130 -v en "$_message is paused" ;;
-            cancel)         espeak -p 85 -s 130 -v en "$_messagasde is canceled. I repeat, $_message is canceled" ;;
-            error)          espeak -p 85 -s 130 -v en "Error! $_message" ;;
-            offline)        espeak -p 85 -s 130 -v en "$_message" ;;
-            warning)        espeak -p 85 -s 130 -v en "Warning! $_message. I repeat, $_message" ;;
-            alert)          espeak -p 85 -s 130 -v en "Alarm! $_message. I repeat, $_message" ;;
-            panic)          espeak -p 85 -s 130 -v en-sc "Critical alarm! $_message... ${_message^} Critical alarm! ${_message^^}" ;;
-            passed|pass)    espeak -p 85 -s 130 -v en-us  "$_message... passed" ;;
-            fail|failed)    espeak -p 85 -s 130 -v en-us "$_message... failed" ;;
-            message)        espeak -p 85 -s 130 -v fi  "Message! $_message! new message $_message" ;;
-            # flash)          espeak -p 0 -s 100 -v fi "Thunder" ;;
-            # cops)           espeak -p 85 -s 130 -v en "Police patrol located at $_message" ;;
-            # police)         espeak -p 85 -s 130 -v en "Police in block! Dump your stash and duck! ... $_message" ;;
-            # calm)           espeak -p 0 -s 80 -v en-us  "Breath... slowly... in... and... out. and calm down. " ;;
-            # hacker)         espeak -p 85 -s 130 -v en-us  "Warning! An hacker activity detected. $_message" ;;
-            # russia)         espeak -p 5 -s 90 -v russian  "Warning! An Russian hacker activity detected... releasing honeypot vodka bottles on the battle field" ;;
-            # china)          espeak -p 10 -s 180 -v cantonese "Warning! An Chinese hacker activity detected. please disconnect mainframe from internetz" ;;
-            call)           for i in {0..5} ; do
-                                espeak -p 60 -s 80 -v en-sc "Incoming call from number $(echo $_message | sed 's/./& /g')"
-                                [[ -f /tmp/$USER/blink_$_indicator_key ]] || break
-                                sleep 2
-                            done ;;
-            customer)       for i in {0..5} ; do
-                                espeak -p 75 -s 90 -v finnish "$_message,"
-                                espeak -p 75 -s 90 -v en-us  "is calling! "
-                                [[ -f /tmp/$USER/blink_$_indicator_key ]] || break
-                                sleep 2
-                            done ;;
-        esac
-    fi
 }
 
 
@@ -692,57 +448,6 @@ gr.installed () {
     return 100
 }
 
-
-gr.presence () {
-# poll is phone in wifi network, and sleep computer if it leaves
-    case $1 in
-        stop|end)
-            touch /tmp/$USER/hello.killer
-            return 0
-        ;;
-    esac
-
-    [[ -f /tmp/$USER/hello.killer ]] && rm /tmp/$USER/hello.killer
-
-    source android.sh
-    local _interv=5
-
-    gr.msg "checking $GRBL_ANDROID_NAME wifi every $_interv seconds.."
-
-    while true ; do
-
-        if [[ -f /tmp/$USER/hello.killer ]] ; then
-            rm /tmp/$USER/hello.killer
-            gr.msg "stopping.."
-            return 0
-        fi
-
-        if android.connected ; then
-
-            if [[ -f /tmp/$USER/hello.indicator ]] ; then
-                grbl start
-                gr.ind available -m "$GRBL_USER seems to be active"
-                grbl mount
-                rm /tmp/$USER/hello.indicator
-            fi
-
-        else
-            # me leaving
-            if ! [[ -f /tmp/$USER/hello.indicator ]] ; then
-                touch /tmp/$USER/hello.indicator
-                gr.ind available -m "$GRBL_USER has left the building"
-                grbl unmount all
-                grbl daemon stop
-                cinnamon-screensaver-command --lock
-                # sleep 10
-                # grbl system suspend now
-            fi
-        fi
-        sleep $_interv
-    done
-}
-
-
 gr.contain () {
 # check item is in list
     # shopt -s nocasematch # Can be useful to disable case-matching
@@ -750,70 +455,6 @@ gr.contain () {
     for e in "${@:2}"; do [[ "$e" == "$1" ]] && return 0; done
     return 1
 }
-
-gr.date () {
-# printout date in readable format
-    local when="now"
-    [[ $1 ]] && when="$@"
-    echo $(date -d "$when" +$GRBL_FORMAT_DATE)
-}
-
-
-gr.time () {
-# printout time in readable format
-    local when="now"
-    [[ $1 ]] && when="$@"
-    echo $(date -d "$when" +$GRBL_FORMAT_TIME)
-}
-
-
-gr.datestamp () {
-# printout date stamp
-    local when="now"
-    [[ $1 ]] && when="$@"
-    echo $(date -d "$when" +$GRBL_FORMAT_FILE_DATE)
-}
-
-
-gr.timestamp () {
-# printout date
-    local when="now"
-    [[ $1 ]] && when="$@"
-    echo $(date -d "$when" +$GRBL_FORMAT_FILE_TIME)
-}
-
-
-gr.epoch () {
-# printout date
-    local when="now"
-    [[ $1 ]] && when="$@"
-    echo $(date -d "$when" +%s)
-}
-
-
-gr.filedate () {
-    echo "$(gr.datestamp)-$(gr.timestamp)"
-
-}
-
-
-gr.debug2 () {
-# printout debug messages
-
-    if [[ -z $GRBL_DEBUG ]] || [[ -z $1 ]]; then return 0; fi
-
-    local colors=(white fuchsia deep_pink hot_pink orchid dark_orchid dark_violet)
-    # local colors=(white red dark_orange orange salmon moccasin)
-    local words=(${@})
-
-    gr.msg -n -c fuchsia "${FUNCNAME[0]^^}: " -n >&2
-    for (( i = 0; i < ${#words[@]}; i++ )); do
-        [[ ${colors[$i]} ]] || colors[$i]=${colors[-1]}
-        gr.msg -n -c ${colors[$i]} "${words[$i]} " >&2
-    done
-    echo
-}
-
 
 gr.debug () {
 # printout debug messages
@@ -1018,12 +659,6 @@ gr.install() {
     return 0
 }
 
-
-# TBD is following really needed or some old tail?
-# export -f gr.poll
 export -f gr.msg
 export -f gr.ask
-export -f gr.end
-export -f gr.ind
 export -f gr.debug
-

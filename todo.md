@@ -1,25 +1,28 @@
 # tubes TODO 
 
+- [ ] remove need of grbl environment
+	- [x] remove corsair.sh
+	- [x] remove audio.sh
+	- [x] remove mount.sh
+	- [x] remove or integrate config.sh
+	- [x] re-locate config directory
+	- [x] re-locate data directory
+ 	- [ ] keep / re-invent compatibility with grbl config layer
+- [x] venv double
+	- [x] checking venv.. actived
+	- [x] checking venv.. activated
 - [ ] make remote to github
+- [ ] include audio/mpv.sh
 - [ ] legal disclaimer 
 - [ ] README.md
-- [ ] remove need of grbl environment
-	- [ ] remove global GRBL_* environment variables
- 	- [ ] keep / re-invent compatibility with grbl config layer
-	- [ ] remove mount.sh
-	- [ ] remove corsair.sh
-	- [ ] remove audio.sh
-	- [ ] remove or integrate config.sh
-	- [ ] include audio/mpv.sh
-	- [ ] re-locate data directory
-	- [ ] re-locate config directory
-- [ ] re-check virtual environment 
-- [ ] streamline requirement installation stuff 
+- [x] re-check virtual environment 
+- [x] streamline requirement installation stuff 
+
 
 ## Other environments (no rush)
 
 - [ ] check it run with other window managers (virtual machine) 
-	- [x] cinnamon/mate based on x11
+- [x] cinnamon/mate based on x11
 	- [ ] gnome/other based on wayland
 	- [ ] kde
 	- [ ] kde
@@ -44,3 +47,4 @@
 	- [x] gnome-terminal 
 	- [ ] 
 - [ ] config to run in docker container
+
