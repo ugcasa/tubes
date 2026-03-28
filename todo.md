@@ -1,8 +1,8 @@
 # tubes TODO 
 
 - [ ] installation instructions
-- [ ] installer
-- [ ] remove need of grbl environment
+- [x] installer
+- [x] remove need of grbl environment
 	- [x] remove corsair.sh
 	- [x] remove audio.sh
 	- [x] remove mount.sh
@@ -11,8 +11,6 @@
 	- [x] re-locate data directory
  	- [ ] keep / re-invent compatibility with grbl config layer
 - [x] venv double
-	- [x] checking venv.. actived
-	- [x] checking venv.. activated
 - [ ] make remote to github
 - [ ] include audio/mpv.sh
 - [ ] legal disclaimer 

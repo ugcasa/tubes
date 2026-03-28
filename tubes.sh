@@ -34,9 +34,11 @@
 
 export GRBL_COLOR=true
 export GRBL_DEBUG=
+export GRBL_VERBOSE=2
 
-source color.sh
-source common.sh    
+base=$HOME/.tubes
+source $base/bin/color.sh
+source $base/bin/common.sh    
 
 # nice to have
 # - tile view with thumbs
@@ -372,7 +374,7 @@ youtube.rc () {
 
     local config_date=$(stat -c %Y $youtube_cfg)
     local rc_date=$(stat -c %Y $youtube_rc)
-    
+
     gr.varlist "debug youtube_cfg config_date youtube_rc rc_date"
 
     # check are user configs changed, and update rc file if are
@@ -1586,35 +1588,44 @@ youtube.install() {
         sudo apt-get -y install $install
     done
 
-    # install java environment for youtube broblem solver
-    ## EXPERIMENTAL, may have issues what comes to security
-    curl -Lo "/tmp/deno.zip" "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-unknown-linux-gnu.zip"
-
-    # alternative
-    # if [ -z "$deno_version" ]; then
-    # deno_version="$(curl -s https://dl.deno.land/release-latest.txt)"
-    # fi
-    # deno_uri="https://dl.deno.land/release/${deno_version}/deno-${target}.zip"
-    # deno_install="${DENO_INSTALL:-$HOME/.deno}"
-
-    if ! [[ -f /tmp/deno.zip ]]; then 
-        gr.msg -c yellow "Unable to install java runtime, downloading videos will not work"
-    fi
-
-    sudo unzip -d /usr/local/bin /tmp/deno.zip
-
     youtube.venv 
 
     ## TODO tähän testeri
-    pip3 install --upgrade pip
-    pip3 install youtube-search
+    if gr.ask "install youtube-search?"; then 
+        pip3 install --upgrade pip
+        pip3 install youtube-search
+    fi
 
     # install patched yt-dlp
     if [[ -f /usr/local/bin/yt-dlp ]]; then 
-        sudo wget https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -O /usr/local/bin/yt-dlp
-        sudo chmod a+rx /usr/local/bin/yt-dlp
+        if gr.ask "install patched yt-dlp?"; then 
+            sudo wget https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -O /usr/local/bin/yt-dlp
+            sudo chmod a+rx /usr/local/bin/yt-dlp
+        fi
     fi
+    
     touch $youtube_data/installed
+   
+    gr.ask "Following steps are EXPERIMENTAL, may have issues what comes to security, still go?" || return 123
+    
+    if gr.ask "install java environment for youtube problem solver?"; then 
+
+        ## EXPERIMENTAL, may have issues what comes to security
+        curl -Lo "/tmp/deno.zip" "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-unknown-linux-gnu.zip"
+
+        # alternative
+        # if [ -z "$deno_version" ]; then
+        # deno_version="$(curl -s https://dl.deno.land/release-latest.txt)"
+        # fi
+        # deno_uri="https://dl.deno.land/release/${deno_version}/deno-${target}.zip"
+        # deno_install="${DENO_INSTALL:-$HOME/.deno}"
+
+        if ! [[ -f /tmp/deno.zip ]]; then 
+            gr.msg -c yellow "Unable to install java runtime, downloading videos will not work"
+        fi
+        sudo unzip -d /usr/local/bin /tmp/deno.zip
+    fi
+
 }
 
 youtube.uninstall(){
