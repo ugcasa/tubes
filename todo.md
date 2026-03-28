@@ -1,5 +1,7 @@
 # tubes TODO 
 
+- [ ] installation instructions
+- [ ] installer
 - [ ] remove need of grbl environment
 	- [x] remove corsair.sh
 	- [x] remove audio.sh
