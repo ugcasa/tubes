@@ -57,7 +57,7 @@ declare -g youtube_error=/tmp/tubes.error
 declare -g mpv_error=/tmp/mpv.error
 declare -g continue_to_play=
 declare -g youtube_java=
-declare -g youtube_remote_java="--remote-components ejs:github"
+declare -g youtube_remote_java="--remote-components ejs:github "
 declare -g media_type=
 declare -g module_command=()
 declare -g save_location=
@@ -201,7 +201,7 @@ youtube.venv () {
 
     gr.msg -n "checking venv.. "
 
-    if [[ $VIRTUAL_ENV == $HOME/.venv ]] then 
+    if [[ $VIRTUAL_ENV == $HOME/.venv ]]; then
         gr.msg -c green "activated"
     else 
         if ! [[ -d $HOME/.venv ]]; then 
@@ -1526,11 +1526,13 @@ youtube.upgrade() {
 # upgrade needed tools, youtube do changes often and shit causing weird errors
     
     gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
+    youtube.venv
+
+    [[ -f /usr/local/bin/yt-dlp ]] && rm /usr/local/bin/yt-dlpq
 
     # get new version of
     sudo wget https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -O /usr/local/bin/yt-dlp
     sudo chmod a+rx /usr/local/bin/yt-dlp
-
     pip3 install --upgrade pip || rm -r ~/.cache/pip/selfcheck/ && pip3 install --upgrade pip
     pip3 install --upgrade yt-dlp
     return 0
@@ -1545,7 +1547,7 @@ youtube.install() {
     local command=$1
     shift 
 
-    local apt_require=(python3-venv mpv ffmpeg detox python3-pip jq pipx tiv python3-full)
+    local apt_require=(python3-venv mpv ffmpeg detox python3-pip jq pipx imagemagick python3-full g++)
 
     case $command in 
         
@@ -1585,6 +1587,17 @@ youtube.install() {
     done
 
     youtube.venv 
+
+    # install tiv
+    if ! [[ -f /usr/local/bin/tiv ]]; then
+        if gr.ask "compile terminal image view (tiv)?"; then
+            cd /tmp
+            git clone https://github.com/stefanhaustein/TerminalImageViewer.git
+            cd TerminalImageViewer/src
+            make
+            sudo make install
+        fi
+    fi
 
     ## TODO tähän testeri
     if gr.ask "install youtube-search?"; then 
