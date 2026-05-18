@@ -62,7 +62,7 @@ gr.msg () {
     # https://askubuntu.com/questions/1146269/how-can-i-find-where-certain-bash-function-is-defined
 
     # parse flags
-    TEMP=`getopt --long -o "tlsrnhNpde:x:w:V:v:c:C:q:k:m:" "$@"`
+    TEMP=`getopt --long -o "tlsrnhNpde:x:H:w:V:v:c:C:q:k:m:" "$@"`
     eval set -- "$TEMP"
 
     while true ; do
@@ -76,6 +76,7 @@ gr.msg () {
             -r ) _newline= ;_pre_newline="\r"               ; shift ;;
             -N ) _pre_newline="\n"                          ; shift ;;
             -x ) _exit=$2                                   ; shift 2 ;;
+            -H ) _hihglite_word=$2                          ; shift 2 ;; # TODO 
             -w ) _column_width=$2                           ; shift 2 ;;
             -V ) _verbose_limiter=$2                        ; shift 2 ;;
             -v ) _verbose_trigger=$2                        ; shift 2 ;;
@@ -254,9 +255,11 @@ gr.ask () {
     local _box=
     local _comment=
     local _comment_box=
+    local _highlight=
+    local _highlight_word=
 
     # parse arguments
-    TEMP=`getopt --long -o "csht:d:" "$@"`
+    TEMP=`getopt --long -o "chst:d:H:" "$@"`
     eval set -- "$TEMP"
 
     while true ; do
@@ -266,9 +269,14 @@ gr.ask () {
                 _read_it=true
                 shift
                 ;;
-            -h) # highlight last word
+            -h) # highlight all
                 _highlight=true
                 shift
+                ;;
+
+            -H) # highlight word
+                _highlight_word=$2
+                shift 2
                 ;;
             -t)
                 _timeout=$2
@@ -326,13 +334,28 @@ gr.ask () {
 
     # colorize message
     if [[ $GRBL_COLOR ]]; then
-        # highlight last word
+        
+        # highlight whole question
         if [[ $_highlight ]]; then
-            _highlight="${_message##* }"
-            _message="$(sed '1{s/[^ ]\+\s*$//}' <<<$_message)"
-            _message="$(gr.msg -n -c dark_cyan $_message) $(gr.msg -n -c cyan $_highlight)"
+            _message="$(gr.msg -n -c cyan $_message)"
+        
+        # user specified hihglight 
+        elif [[ $_highlight_word ]]; then
+
+            read -ra _words <<< "$_message"
+            _message=""
+            for (( i = 0; i < ${#_words[@]}; i++ )); do
+                # allows word to contain ONE special character after it
+                if [[ ${_words[$i]} =~ ^${_highlight_word}[[:punct:]]?$ ]]; then
+                    _message+="$(gr.msg -n -c cyan ${_words[$i]}) "  
+                else
+                    _message+="$(gr.msg -n -c dark_cyan ${_words[$i]}) "
+                fi
+            done
+
+        # Normal 
         else
-        _message="$(gr.msg -n -c dark_cyan $_message)"
+            _message="$(gr.msg -n -c dark_cyan $_message)"
         fi
     fi
 
@@ -343,15 +366,16 @@ gr.ask () {
     if [[ $GRBL_FORCE ]] ; then
         _answer=y
     else
-        read $_options -n 1 -p "${_message} $_box" _answer
+        read $_options -n 1 -p "${_message% } $_box" _answer
         echo
     fi
 
-    if [[ $_answer == c ]]; then
-        read -p "comment: " _comment_ans
-        gr.msg -v3 -c white "$_comment_ans"
-        echo $_comment_ans >/tmp/$USER/ask.comment
-    fi
+    ## commenting feature used used by testing module
+    # if [[ $_answer == c ]]; then
+    #     read -p "comment: " _comment_ans
+    #     gr.msg -v3 -c white "$_comment_ans"
+    #     echo $_comment_ans >/tmp/$USER/ask.comment
+    # fi
 
     # fulfill default answer
     _answer="${_answer:-$_def_answer}"

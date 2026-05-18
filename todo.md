@@ -1,6 +1,6 @@
 # tubes TODO 
 
-- [ ] installation instructions
+- [x] installation instructions (asks stuff during install)
 - [x] installer
 - [x] remove need of grbl environment
 	- [x] remove corsair.sh
@@ -9,12 +9,11 @@
 	- [x] remove or integrate config.sh
 	- [x] re-locate config directory
 	- [x] re-locate data directory
- 	- [ ] keep / re-invent compatibility with grbl config layer
+ 	- [x] keep / re-invent compatibility with grbl config layer
 - [x] venv double
-- [ ] make remote to github
 - [ ] include audio/mpv.sh
-- [ ] legal disclaimer 
-- [ ] README.md
+- [x] legal disclaimer 
+- [x] README.md
 - [x] re-check virtual environment 
 - [x] streamline requirement installation stuff 
 

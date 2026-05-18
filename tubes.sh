@@ -2,71 +2,53 @@
 # grbl play and get from youtube casa@ujo.guru 2022
 # Based on yt-dlp https://github.com/yt-dlp/yt-dlp
 
-# youtube on 80x24 terminal window
-# based on youtube-dl (before), yt-dlp (currently)
-# - no adds (works still 3/2026)
+# youtube player/downloader on terminal window
+# - based on yt-dlp, youtube-search, mpv, tiv, 
+# - youtbe puzzle solver 
 # - search and download
 # - colorful menu view
 # - text mode thumbnails (tiv)
-# - scalable on terminal size 80x24 > (240x200)
-
-# Features (on above)
-# - player gui (mpv) when playing
+# - player gui when playing
+# - download guide
 # - mpv playtime keyboard ui
-#  - mpv daemon tools (audio/mpv.sh)
-# - scalable on terminal window
-#   -tip: remove toolbar (gnome terminal)
-#     -scale terminal down
-#     -make long slim window
-#     -set verbose to 3 to enable thumbnails
-#     -scale till numbers are visible
-# - audio.sh can be used as interface
-#   - now playing (wmctrl check is this needed?)
-#   - audio status
-#   - modules can control others audio feed
-#     - pause and stop and volume (mpv)
-#     - skip list, "the Pause" (exit control)
-# - options (streamline these or remove)
-#   '-video' optimize search for # TODO keywords to cfg
-#   '-audio' optimize search for # TODO keywords to cfg < and walk trough argument "audio"
-#   '-save' call TODO youtube.get_media < +dl get download
-#   '-continue, -loop'
+# - scalable on terminal window size
+# - no adds 
 
+# Active degub and color mode, and setup verbole level: 0:no colors >1: colors >3 tumbnails 
 export GRBL_COLOR=true
 export GRBL_DEBUG=
 export GRBL_VERBOSE=2
 
+# Home folder
 base=$HOME/.tubes
+
+# Additional functions 
 source $base/bin/color.sh
 source $base/bin/common.sh    
 
-# nice to have
-# - tile view with thumbs
-# - standalone version with git magic <-- doing
-#source flag.sh      # 13 occurrences
-# source audio.sh    # 6 occurrences
-# source mount.sh    # 7 occurrences mount.main GRBL_MOUNT_VIDEO_* GRBL_MOUNT_AUDIO_ GRBL_AUDIO_
-# source config.sh   # 4 occurrences config.make_rc gr.ask gr.debug gr.ind 
-# grblrc 
-# GRBL_DATA GRBL_USER GRBL_CALL GRBL_DEBUG GRBL_CFG
-
+# Locations
 declare -g youtube_data=$HOME/.tubes
 declare -g youtube_cfg=$youtube_data/tubes.cfg
 declare -g youtube_rc="/tmp/tubes.rc"
 declare -g youtube_error=/tmp/tubes.error
 declare -g mpv_error=/tmp/mpv.error
-declare -g continue_to_play=
-declare -g youtube_java=
+declare -g save_location=
+
+# Options for external software
 declare -g youtube_remote_java="--remote-components ejs:github "
+declare -g youtube_java=
+declare -g youtube_options= #"-f worst"
+
+# Otions for this module
+declare -g save_to_file=
+declare -g continue_to_play=
 declare -g media_type=
 declare -g module_command=()
-declare -g save_location=
-declare -g youtube_options= #"-f worst"
-declare -g save_to_file=
+declare -g autoplay_delay=4
 
-# debug 
-__youtube=$(readlink --canonicalize --no-newline $BASH_SOURCE)
-__youtube_color="red"
+# Debug stuff (for final version remove all lines that contains '#!debug' tag)
+__youtube=$(readlink --canonicalize --no-newline $BASH_SOURCE) #!debug
+__youtube_color="red" #!debug
 
 # more global variables downstairs (after sourcing rc file)
 
@@ -89,13 +71,6 @@ youtube.help () {
     gr.msg -v1 "  upgrade                 upgrades (run this if stops working)"
     gr.msg -v1 "  help                    this help window"
     gr.msg -v2
-    # gr.msg -v1 "Options: " -c white
-    # gr.msg -v2
-    # gr.msg -v1 "   --video          optimized for video quality and play"
-    # gr.msg -v1 "   --audio          optimized for audio quality, play without video screen"
-    # gr.msg -v1 "   --continue       if result is list start to play it and continue to do so "
-    # gr.msg -v1 "   --loop           play it forever"
-    # gr.msg -v1 "   --save           save media, audio is converted to mp3"
     gr.msg -v1 "Examples: " -c white
     gr.msg -v2
     gr.msg -v1 "  tubes get https://www.youtube.com/watch?v=z9PWGAxy5zU" 
@@ -108,24 +83,6 @@ youtube.help () {
     gr.msg -v2
     # own function to able player menu access for menu player function
     gr.player_help
-
-    # gr.msg -v1 " Fist source script file 'source youtube.sh' and then run functions 'youtube.status'"
-    # gr.msg -v2
-    # gr.msg -v3 "  youtube.help                printout help "
-    # gr.msg -v3 "  youtube.main                main command parser "
-    # gr.msg -v3 "  youtube.status              status oneliner "
-    # gr.msg -v3 "  youtube.options             command line option parser"
-    # gr.msg -v3 "  youtube.rc                  lift configuratios to environment "
-    # gr.msg -v3 "  youtube.search              search tool "
-    # gr.msg -v3 "  youtube.firefox_cookies     get cookies from browser to sync google account"
-    # gr.msg -v3 "  youtube.search_n_play       search menu "
-    # gr.msg -v3 "  youtube.get_media           donwload media by url or id"
-    # gr.msg -v3 "  youtube.get_audio           donwload audio by url or id"
-    # gr.msg -v3 "  youtube.play                seach an select first hit to play"
-    # gr.msg -v3 "  youtube.upgrade             updrade yt-dlp and python lib"
-    # gr.msg -v3 "  youtube.install             install needed softeare and libs"
-    # gr.msg -v3 "  youtube.uninstall           remove installation"
-    # gr.msg -v3
     gr.msg -v2
 }
 
@@ -157,8 +114,8 @@ youtube.player_help () {
 
 youtube.main () {
 # module command parser
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
 
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
     youtube.options $@
 
     case ${module_command[@]:0:1} in
@@ -196,27 +153,25 @@ youtube.main () {
 
 youtube.venv () {
 # activated venv
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
 
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
-
-    gr.msg -n "checking venv.. "
+    gr.msg -v3 -n "checking venv.. "
 
     if [[ $VIRTUAL_ENV == $HOME/.venv ]]; then
-        gr.msg -c green "activated"
+        gr.msg -v4 -c green "activated"
     else 
         if ! [[ -d $HOME/.venv ]]; then 
             python3 -m venv $HOME/.venv
-            gr.msg -n -c white "set up "
+            gr.msg -v3 -n -c white "set up "
         fi
         source $HOME/.venv/bin/activate
-        gr.msg -c aqua "actived"
+        gr.msg -v3 -c aqua "actived"
     fi      
 }
 
 youtube.status () {
 # printout status
-
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
 
     gr.msg -n -v1 -t "${FUNCNAME[0]}: "
     if [[ -f /usr/local/bin/yt-dlp ]] || [[ -f /usr/bin/yt-dlp ]] ; then
@@ -231,13 +186,11 @@ youtube.status () {
 
 youtube.options () {
 # module argument parser
-
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
 
     local got_args=($@)
 
     for (( i = 0; i < ${#got_args[@]}; i++ )); do
-        # gr.debug "${FUNCNAME[0]}: argument: $i:${got_args[$i]}"
 
         case ${got_args[$i]} in
 
@@ -274,29 +227,6 @@ youtube.options () {
                 youtube_options="$youtube_options --list-formats" 
                 ;;
 
-            # --playlist|--pl)        ## TBD search for playlists
-            #     i=$((i+1))
-            #     gr.debug "got position: ${got_args[$i]} "
-            #     position=${got_args[$i]}
-            #     ;;
-
-            # --list|--l)            ## TBD play search result list
-            #     i=$((i+1))
-            #     gr.debug "got position: ${got_args[$i]} "
-            #     position=${got_args[$i]}
-            #     ;;
-
-            # --start|--s)          ## TBD mpv does not support this ffmpg can, but not too important
-            #     i=$((i+1))
-            #     gr.debug "got position: ${got_args[$i]} "
-            #     position=${got_args[$i]}
-            #     ;;
-            # --end|--e)
-            #     i=$((i+1))
-            #     gr.debug "got position: ${got_args[$i]} "
-            #     position=${got_args[$i]}
-            #     ;;
-
             *)
                 module_command+=("${got_args[$i]}") 
                 ;;
@@ -316,7 +246,7 @@ youtube.options () {
 
 config.make_rc () {
 # make rc file out of configuration file
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo $@ >&2
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo $@ #!debug
 
     local _chapter=
     local _source_cfg="$1"  # source configuration file
@@ -367,12 +297,12 @@ config.make_rc () {
 
 youtube.rc () {
 # source configurations (to be faster)
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
 
     local config_date=$(stat -c %Y $youtube_cfg)
     local rc_date=$(stat -c %Y $youtube_rc)
 
-    gr.varlist "debug youtube_cfg config_date youtube_rc rc_date"
+    gr.varlist "debug youtube_cfg config_date youtube_rc rc_date" #!debug #!debug
 
     # check are user configs changed, and update rc file if are
     if [[ ! -f $youtube_rc ]] || [[ $(( $config_date - $rc_date )) -gt 0 ]]; then
@@ -386,8 +316,7 @@ youtube.rc () {
 
 youtube.search () {
 # search from youtube, print list of results and ask user to select one, then play it
-    
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
 
     # initialize
     local items=
@@ -400,6 +329,7 @@ youtube.search () {
     local search_phrase=
     local todo="play"
     local mp4=
+    local cols=
     # local youtube_data=$GRBL_DATA/youtube
     [[ $save_to_file ]] && todo="download"
 
@@ -417,8 +347,6 @@ youtube.search () {
 
     # make needed folders
     if ! [[ -d $youtube_data ]] ; then
-        # source mount.sh
-        # mount.main system || youtube_data=/tmp
         [[ -d $youtube_data ]] || mkdir $youtube_data
     fi
 
@@ -428,7 +356,7 @@ youtube.search () {
     search () {
     # search from by yt-dlp
 
-        gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
+        gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
 
         # get search phrase
         search_phrase=$@
@@ -436,11 +364,11 @@ youtube.search () {
         # user did not give search string
         [[ $search_phrase ]] || read -p "search term: " search_phrase
 
-        gr.debug "$FUNCNAME search_phrase:'$search_phrase'"
+        gr.debug "$FUNCNAME search_phrase:'$search_phrase'" #!debug
         [[ $search_phrase == "" ]] && return 0
 
         # search from youtube.com, i think youtube limits results to 20 items
-        local _json="/tmp/$USER/youtube_results.json"
+        local _json="/tmp/youtube_results.json"
         youtube.find $TUBES_LIMIT_SEARCH_RESULT json "$search_phrase" >$_json
 
         # fulfill list variables from data got from youtube search
@@ -483,14 +411,26 @@ youtube.search () {
     }
 
     print_list() {
-    # format and printout list of composed search results
+    # format and printout list of composed search results   
+        gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
+
+        cols=$(echo "cols" | tput -S) # cols variable has to be available for all search sub functions
         
-        gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
-
-        cols=$(echo "cols" | tput -S)
-
-        # print header
-        gr.msg -h "youtube search '$(sed -e "s/\b\(.\)/\u\1/g" <<<$([[ $search_phrase ]] && echo $search_phrase || echo $@))'"
+        # Header for search results
+        local clean_search_phrase=$(sed -e "s/\b\(.\)/\u\1/g" <<<$([[ $search_phrase ]] && echo $search_phrase || echo $@))
+        if [[ $items -gt 0 ]]; then 
+            if [[ $cols -lt 10 ]] ; then 
+                gr.msg "${clean_search_phrase:0:5}"
+            elif [[ $cols -lt 15 ]] ; then 
+                gr.msg -N -h "$clean_search_phrase"
+            elif [[ $cols -lt 25 ]] ; then 
+                gr.msg -N -h "Search: $clean_search_phrase"
+            elif [[ $cols -lt 100 ]] ; then 
+                gr.msg -N -h "Results for '$clean_search_phrase'"
+            else 
+                gr.msg -N -h "Search results for '$clean_search_phrase'"
+            fi
+        fi
 
         # limit thumbnail size to whatever specified in user conf
         [[ $cols -gt $TUBES_LIMIT_THUMBNAIL_SIZE ]] && thumb_cols=$TUBES_LIMIT_THUMBNAIL_SIZE || thumb_cols=$cols
@@ -502,16 +442,19 @@ youtube.search () {
             if [[ $TUBES_LIMIT_VERBOSE -lt 3 ]] ; then
 
                 # printout only number add title
-                if [[ $cols -lt 80 ]] ; then
+                if [[ $cols -lt 10 ]] ; then
+                    gr.msg -hn "$(( $i + 1 ))"                    
+                    gr.msg -n -c dark_grey "|"                    
+                elif [[ $cols -lt 80 ]] ; then
                     gr.msg -hn -w $width "$(( $i + 1 )))"
-                    gr.msg -w $(($cols - $width - 1)) -c light_blue "${title[$i]} "
+                    gr.msg -w $(($cols - $width - 1)) -c light_blue "${title[$i]}"
                 # printout number, title and duration
-                elif [[ $cols -ge 80 ]] && [[ $cols -lt 100 ]] ; then
+                elif [[ $cols -ge 80 ]] && [[ $cols -lt 120 ]] ; then
                     gr.msg -hn -w $width "$(( $i + 1 )))"
-                    gr.msg -n  -c light_blue "${title[$i]} "
-                    gr.msg -c gray "(${duration[$i]}) "
+                    gr.msg -n -c light_blue "${title[$i]} "
+                    gr.msg -c gray "${duration[$i]}"
                 # printout number, title, duration and publish date
-                elif [[ $cols -ge 100 ]] ; then
+                elif [[ $cols -ge 120 ]] ; then
                     gr.msg -hn -w $width "$(( $i + 1 )))"
                     gr.msg -n  -c light_blue "${title[$i]} "
                     gr.msg -v0 -nc gray "(${duration[$i]}) "
@@ -538,76 +481,94 @@ youtube.search () {
 
     print_prompt () {
     # print help and prompt
+        gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
         
-        gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
-        
-         # print menu help bar
-        [[ $items -lt 1 ]] && gr.msg -N -p "search by typing search phrase and press enter"
-
-        # help width
-        if [[ $cols -lt 69  ]] ; then
-            _white=('' n p w a s t d l e v q 1 $items $'\n')
-            _grey=('[' '|' '|' '|' '|' '|' '|' '|' '|' '|' '|' '|' '..' ']')
-            _space=''
+        # print menu help bar
+        if [[ $items -lt 1 ]] ; then 
+            gr.msg -c dark_cyan "search by typing search phrase and press enter"
         else
-            _white=(n p w a s t d l e v q 1 $'\b'$items $'\n')
-            _grey=(ext revious ait utoplay ingin ype onwload ist rror erbose uit '..')
-            _space=' '
+
+            if [[ $cols -gt 79 ]] ; then
+                _white=(n p w a l t d s e v q 1 $'\b'$items $'\n')
+                _grey=(ext revious ait utoplay ogin ype onwload earch rror erbose uit '..')
+                _space=' '
+
+            elif [[ $cols -gt 74 ]] ; then
+                _white=(n p w a l t d s e v q $'\n')
+                _grey=(ext revious ait utoplay ogin ype onwload earch rror erbose uit )
+                _space=' '
+            
+            elif [[ $cols -gt 59 ]] ; then
+                _white=(n p w a l t d s e v q $'\n')
+                _grey=(ext rev ait utop ogin ype onwl earch rror erb uit )
+                _space=' '
+
+            elif [[ $cols -gt 29 ]] ; then
+                _white=('' n p w a l t d s e v q 1 $items $'\n')
+                _grey=('[' '|' '|' '|' '|' '|' '|' '|' '|' '|' '|' '|' '..' ']')
+                _space=''
+
+            elif [[ $cols -gt 10 ]] ; then
+                _white=('' n p w a l t d s e v q $'\n')
+                _grey=('' '|' '|' '|' '|' '|' '|' '|' '|' '|' '|' '')
+                _space=''
+
+            else
+                _white=('' n p w a l t d s e v q $'\n')
+                _grey=('' '' '' '' '' '' '' '' '' '' '' '')
+                _space=''
+            fi
+
+            for (( i = 0; i < ${#_white[@]}; i++ )); do
+                gr.msg -n -c white "${_white[$i]}"
+                gr.msg -n -c grey "${_grey[$i]}$_space"
+            done
         fi
 
-        for (( i = 0; i < ${#_white[@]}; i++ )); do
-            gr.msg -n -c white "${_white[$i]}"
-            gr.msg -n -c grey "${_grey[$i]}$_space"
-        done
-
-        # prompt width
-        if [[ $cols -lt 60  ]] ; then
-            _prompt=$'\r'"$last_item${optimization:0:1} search: "
+        # genrating prompt
+        if [[ $cols -lt 6 ]] ; then
+            _prompt=$'\r'""
+            _prompt+="$(gr.msg -n -c cyan ${todo:0:1})" 
+            _prompt+="$(gr.msg -n -c white ':')" 
+        elif [[ $cols -lt 10 ]] ; then
+            _prompt=$'\r'""
+            _prompt+="$(gr.msg -n -c cyan ${todo:0:1}${optimization:0:1})" 
+            _prompt+="$(gr.msg -n -c white ':')" 
+        elif [[ $cols -lt 25 ]] ; then
+            _prompt=$'\r'""
+            _prompt+="$(gr.msg -n -c cyan ${todo:0:2}/${optimization:0:2})" 
+            _prompt+="$(gr.msg -n -c white ': ')" 
+        elif [[ $cols -lt 60 ]] ; then
+            _prompt=$'\r'"[$last_item/${#title[@]}] "
+            _prompt+="$(gr.msg -n -c cyan $todo $optimization)" 
+            _prompt+="$(gr.msg -n -c white ': ')" 
         else
-            _prompt=$'\r'"[$last_item/${#title[@]}] search or select to $todo $optimization: "
+            _prompt=$'\r'"[$last_item/${#title[@]}] "
+            _prompt+="$(gr.msg -n -c dark_cyan command or number to) "
+            _prompt+="$(gr.msg -n -c cyan $todo $optimization)" 
+            _prompt+="$(gr.msg -n -c white ': ')" 
         fi
-
-        # if user hit caps-clock + esc, cancel continue playing
-        # if flag.get cancel ; then
-        #     flag.rm cancel
-        #     continue_to_play=
-        # fi
-
-        # # if user hit caps-clock + §, continue playing
-        # if flag.get ok ; then
-        #     flag.rm ok
-        #     continue_to_play=true
-        # fi
 
         # if continue playing is set , wait few second and jump to next item
-        if [[ $continue_to_play ]] ; then
-            read -t4 -p "$_prompt" ans
+        if [[ $continue_to_play ]]; then
+            read -e -t $autoplay_delay -p "$_prompt" ans
             ans=${ans:-continue}
-        # else check is next pressed from keyboard, then assuming user wants to continue playingq
+        # initially with no arguments go stait to search 
+        elif [[ $last_item -lt 1 ]]; then 
+            ans='s'
+        # Normal prompt
         else
-            # # user interrupted by pressing next key
-            # if flag.get next ; then
-            #     flag.rm next
-            #     continue_to_play=true
-            #     ans=n
-            # # user interrupted by pressing previous key
-            # elif flag.get prev ; then
-            #     flag.rm prev
-            #     continue_to_play=true
-            #     ans=p
-            # else
-            # # ask user to make action
-                read -p "$_prompt" ans
-            # fi
+            read -e -p "$_prompt" ans
         fi
     }
 
     play_item () {
     # play item
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
+        gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
     
         # limit thumbnail size
-        local cols=$(echo "cols"|tput -S)
+        cols=$(echo "cols"|tput -S) # update column size
+
         local _error=0
 
         [[ $cols -gt 80 ]] && cols=80
@@ -637,7 +598,7 @@ youtube.search () {
         # if download selected
         if [[ $save_to_file ]] ; then
             # open repository to select quality separately for video and audio
-            gr.debug "download call $media_address"
+            gr.debug "download call $media_address" #!debug
             youtube.get_media $media_address
             # nothing more to do here?
             return $?
@@ -659,7 +620,7 @@ youtube.search () {
         _error=$?
 
         # transfer errors for future processing in main loop
-        gr.debug "$FUNCNAME _error:$_error"
+        gr.debug "$FUNCNAME _error:$_error" #!debug
 
         # remove now playing only if it's created by current me. made by checking creation time
         # Okey, here is late night implementation, but it seem to work, stay there then.
@@ -672,9 +633,9 @@ youtube.search () {
     }
 
     set_sing_in () {
-    # get cookies from firefox and set youtube sing in options for user set in configuration
-    # NOTE: this might not work anymore: https://github.com/yt-dlp/yt-dlp/issues/8079
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
+        # get cookies from firefox and set youtube sing in options for user set in configuration
+        # NOTE: this might not work anymore: https://github.com/yt-dlp/yt-dlp/issues/8079
+        gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
 
         if ! [[ -f $youtube_data/cookies.txt ]] ; then
             yt-dlp --cookies-from-browser $TUBES_COOKIE_BROWSER --cookies $youtube_data/cookies.txt --skip-download 2>$youtube_error
@@ -693,7 +654,6 @@ youtube.search () {
         sing_in_option="$sing_in_option --cookies $youtube_data/cookies.txt"
     }
 
-    local cols=$(echo "cols" | tput -S)
 
     # search and printout search results
     [[ $1 ]] && search "$@"
@@ -703,7 +663,11 @@ youtube.search () {
     # main menu loop
     while true ; do
 
+        # update column count every loop
+        cols=$(echo "cols" | tput -S)
+
         print_prompt
+
         # parse user input
         case ${ans%% *} in
 
@@ -722,10 +686,10 @@ youtube.search () {
                 ;;
 
             v*)  # set verbosity
-                [[ ${#ans} -le 1 ]] && read -p "set verbosity 0..2: " ans
+                [[ ${#ans} -le 1 ]] && read -p "set verbosity 0..3: " ans
                 [[ ${#ans} == 2 ]] && ans=${ans:1}
                 [[ "${#ans}" -ge 3 ]] && ans=${ans#* }
-                gr.debug "VERBOSE:'$ans"
+                gr.debug "VERBOSE:'$ans" #!debug
                 [[ ! $thubnails ]] && [[ $ans -gt 2 ]] && ans=2
                 export TUBES_LIMIT_VERBOSE=$ans
                 export GRBL_VERBOSE=$TUBES_LIMIT_VERBOSE
@@ -736,15 +700,15 @@ youtube.search () {
 
             d)  if [[ $save_to_file ]] ; then
                     save_to_file=
-                    todo="to play"
+                    todo="play"
                 else
                     save_to_file=true
-                    todo="to download"
+                    todo="download"
                     # if [[ $optimization == "video" ]] ; then
                     #     gr.ask "convert to webm files to mp4 format?" && mp4=true || mp4=
                     # fi
                 fi
-                gr.msg "selected $todo"
+                gr.msg "selected to $todo $optimization"
                 continue
                 ;;
 
@@ -758,16 +722,16 @@ youtube.search () {
                     youtube_options=
                     mpv_options="--input-ipc-server=$TUBES_MPV_SOCKET_FILE --vo=null --no-video "
                 fi
-                gr.msg "$optimization selected"
+                gr.msg "selected to $todo $optimization"
                 continue
                 ;;
 
             a)  # toggle continuous and normal playing
                 if [[ $continue_to_play ]] ; then
-                    gr.msg "continues playing canceled"
+                    gr.msg "autoplay canceled"
                     continue_to_play=
                 else
-                    gr.msg "continues playing set"
+                    gr.msg "autoplay set ($autoplay_delay sec delay)"
                     continue_to_play=true
                 fi
                 continue
@@ -793,10 +757,6 @@ youtube.search () {
                 last_item=$(( last_item - 1 ))
                 [[ $last_item -le 0 ]] && last_item=${#title[@]}
                 ;;
-            l)  # print list of results again
-                print_list
-                continue
-                ;;
             w)  # wait until now playing is empty and start to play
                 [[ "${#ans}" -ge 3 ]] && last_item=${ans#* }
                 item=$(( $last_item - 1 ))
@@ -806,7 +766,7 @@ youtube.search () {
                     read -s -n1 -t1 && break
                 done
                 ;;
-            s)  # sing in toggle
+            l)  # sing in toggle
                 if [[ $sing_in_option ]] ; then
                     gr.msg -c dark_grey "removing login options"
                     sing_in_option=
@@ -824,15 +784,21 @@ youtube.search () {
             q*|exit|bye) # exit
                 break
                 ;;
-            "") # play current item
-                true
-                ;;
-            *)  # new search
-                search "$ans"
+
+            s)  # new search
+                local s_phrase=${ans#* }
+                [[ ${#ans} -le 1 ]] && read -p "search: " s_phrase
+                search "$s_phrase"
                 compose_list
                 print_list
                 continue
                 ;;
+            l|"")  # print list of results again
+                print_list
+                continue
+                ;;
+            *)  gr.msg -c yellow "unknown command"
+                continue
         esac
 
         # pause other players, but only once
@@ -870,8 +836,7 @@ youtube.search () {
 
 youtube.find () {
 # search from youtube and return json of $1 amount of results
-    
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
 
     # deliver decimal value for inline python
     result_count=$1
@@ -906,8 +871,7 @@ EOF
 
 youtube.firefox_cookies () {
 # get youtube cookie from firefox 
-    
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
     
     local cookie_yt="$youtube_data/youtube_cookie.txt"
 
@@ -918,7 +882,7 @@ youtube.firefox_cookies () {
         fi
     fi
 
-    local cookie_db="/tmp/$USER/fox-cookies.sqlite"
+    local cookie_db="/tmp/fox-cookies.sqlite"
     local profiles="$HOME/.mozilla/firefox/profiles.ini"
 
     if ! [[ -f $profiles ]] ; then
@@ -927,16 +891,16 @@ youtube.firefox_cookies () {
     fi
 
     # fast way to get default profile
-    head -n 3 $profiles | grep "Default" >/tmp/$USER/fox-profile
-    source /tmp/$USER/fox-profile
+    head -n 3 $profiles | grep "Default" >/tmp/fox-profile
+    source /tmp/fox-profile
     profile=$Default
-    rm /tmp/$USER/fox-profile
-    gr.debug "profile:'$profile'"
+    rm /tmp/fox-profile
+    gr.debug "profile:'$profile'" #!debug
     [[ $profile ]] || return 113
 
     # get cookies database
     fox_cookie_db=$HOME/.mozilla/firefox/$profile/cookies.sqlite
-    gr.debug "cookie_db:'$fox_cookie_db'"
+    gr.debug "cookie_db:'$fox_cookie_db'" #!debug
     [[ -f $fox_cookie_db ]] || return 114
 
     cp $fox_cookie_db $cookie_db
@@ -948,8 +912,7 @@ youtube.firefox_cookies () {
 
 youtube.search_n_play () {
 # search input and play it from youtube. use long arguments --video or --audio to select optimization
-    
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
     
     local base_url="https://www.youtube.com"
     local _error=
@@ -988,7 +951,7 @@ youtube.search_n_play () {
     # make now playing info available for audio module
     echo "youtube $title" >$TUBES_NOWPLAYING_FILE
 
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]]  # debug
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]]  #!debug
     
     # start stream and play
     yt-dlp --no-playlist $youtube_remove_java $youtube_java \
@@ -1033,8 +996,7 @@ youtube.search_n_play () {
 
 youtube.search_list () {
 # search input and play it from youtube, optimized for audio, no video at all
-
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
 
     local base_url=https://www.youtube.com/watch?v=
 
@@ -1085,14 +1047,13 @@ youtube.get_media () {
 # download videos from tube by youtube id or url
 # print list of formats and let user select proper one
 # can be used to download audio only, select '0' or 'a' in video list
-
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
 
     local input=$1
     local url_base="https://www.youtube.com/watch?v"
     local url=
     local filename=
-    local save_location=$(pwd)
+    local save_location=$(pwd) # user config will overwrite if not empty
     local resolution=
     local quality=
     local color=gray
@@ -1101,9 +1062,30 @@ youtube.get_media () {
     local audio_only=
     local base_name=
 
+    # Check save location
+    if [[ $TUBES_SAVE_LOCATION ]]; then 
+        
+        if [[ -d  $TUBES_SAVE_LOCATION ]]; then 
+            save_location=$TUBES_SAVE_LOCATION
+        else
+            gr.msg -e1 "$TUBES_SAVE_LOCATION is not exists"
+            if gr.ask "greate it?" ; then 
+                if mkdir -p $TUBES_SAVE_LOCATION ; then 
+                    save_location=$TUBES_SAVE_LOCATION \
+                    else 
+                        gr.msg -e "unable to create $TUBES_SAVE_LOCATION" 
+                        return 122
+                    fi
+            else 
+                gr.msg -e "unable to continue, pls. edit $youtube_cfg" 
+                return 123
+            fi
+        fi
+    fi
+
     # check is installed
     yt-dlp --version >/dev/null || youtube.install
-    gr.debug "soft check"
+    gr.debug "soft check" #!debug
 
     deno=$(which deno)
 
@@ -1124,14 +1106,14 @@ youtube.get_media () {
     # get data from youtube
     ifs=$IFS
     IFS=$'\n'
-    gr.debug "generating list"
+    gr.debug "generating list" #!debug
     if [[ $GRBL_DEBUG ]]; then 
         yt-dlp --no-playlist -F $url 
         gr.ask "contunue?" || return 102
     fi 
 
     list=( $(yt-dlp --no-playlist -F $url 2>/dev/null | grep "|" ) )
-    gr.debug "list ok"
+    gr.debug "list ok" #!debug
     # make separated lists for video and audio
     for (( i = 0; i < ${#list[@]}; i++ )); do
         if echo ${list[$i]} | grep -v "mp4a." | grep -q -e "video only" -e "mp4" ; then
@@ -1142,8 +1124,10 @@ youtube.get_media () {
         fi
     done
     IFS=$ifs
-    gr.debug "video list"
-    ## video select loop
+    gr.debug "video list" #!debug
+
+    # video select loop
+
     gr.msg -h "#   ${list[0]}"
     for (( i = 1; i < ${#video_list[@]}; i++ )); do
         color=list
@@ -1185,10 +1169,14 @@ youtube.get_media () {
         esac
         gr.msg -c $color "${video_list[$i]}"
     done
-    gr.varlist "debug size video_list"
+
+    gr.varlist "debug size video_list" #!debug
+
     # clear keyboard buffer
     # while read -e -t 0.1; do : ; done
-    gr.debug "video list done"
+
+    gr.debug "video list done" #!debug
+
     # ask to select video (0 or a is audio only)
     while true; do
         read -p "select video (a audio only, w worst quality, b best, q exit): " ans
@@ -1210,6 +1198,7 @@ youtube.get_media () {
             v_size="$(echo ${video_list[0]} | cut -d " " -f6 | cut -d "x" -f1)"
             [[ $v_size == '~' ]] && v_size="$(echo ${video_list[0]} | cut -d " " -f7 | cut -d "x" -f1)"
             v_size=${v_size//'~'/}
+            break
 
         # select best quality
         elif [[ $ans == "b" ]] || [[ $ans == "" ]]; then
@@ -1236,8 +1225,8 @@ youtube.get_media () {
         fi
     done
 
-    gr.varlist "debug quality resolution v_size"
-    gr.debug "getting filename.."
+    gr.varlist "debug quality resolution v_size" #!debug
+    gr.debug "getting filename.." #!debug
     # get filename
     # --no-playlist --remote-components ejs:github --js-runtimes $deno
     if [[ $GRBL_DEBUG ]]; then 
@@ -1245,7 +1234,7 @@ youtube.get_media () {
         gr.ask "contunue?" || return 103
     fi 
     local raw_filename=$(yt-dlp --no-playlist $youtube_remote_java $youtube_java $quality --print filename $url 2>/dev/null)
-    gr.debug "raw file name: $raw_filename"
+    gr.debug "raw file name: $raw_filename" #!debug
     
     if ! [[ $raw_filename ]]; then 
         gr.msg -e1 "unable to get filename, pls try again"
@@ -1274,7 +1263,9 @@ youtube.get_media () {
 
     # clear keyboard buffer
     # while read -e -t 0.1; do : ; done
-    gr.debug "fixed name: ${filename}"
+
+    gr.debug "fixed name: ${filename}" #!debug
+
     ## Audio select loop
     while true; do
 
@@ -1343,14 +1334,16 @@ youtube.get_media () {
             break
         fi
     done
-    gr.varlist "debug audio a_size"
+
+    gr.varlist "debug audio a_size" #!debug
     
-    gr.debug "starting audio download"
-    gr.varlist "debug save_location base_name"
+    gr.debug "starting audio download" #!debug
+    gr.varlist "debug save_location base_name" #!debug
+
     ### audio download
 
     if [[ $audio_only ]];then
-        gr.debug "output file: ${save_location}/$base_name.mp3"
+        gr.debug "output file: ${save_location}/$base_name.mp3" #!debug
         # check existence
         if [[ -f "${save_location}/$base_name.mp3" ]]; then
             if gr.ask "${save_location}/$base_name.mp3 exist, overwrite?"; then
@@ -1369,14 +1362,14 @@ youtube.get_media () {
             yt-dlp --no-playlist $youtube_remote_java $youtube_java \
                -q --progress -x --audio-format mp3 --ignore-errors --continue --no-overwrites \
                --output "${save_location}/$base_name.mp3" \
-               -f $audio "$url" 2>/tmp/$USER/youtube.error
+               -f $audio "$url" 2>/tmp/youtube.error
               gr.ask "contunue?" || return 104
         fi 
 
         if yt-dlp --no-playlist $youtube_remote_java $youtube_java \
                 -q --progress -x --audio-format mp3 --ignore-errors --continue --no-overwrites \
                 --output "${save_location}/$base_name.mp3" \
-                -f $audio "$url" 2>/tmp/$USER/youtube.error
+                -f $audio "$url" 2>/tmp/youtube.error
         then
             # check file is created
             if [[ -f ${save_location}/${base_name}.mp3 ]]; then
@@ -1386,18 +1379,18 @@ youtube.get_media () {
                 return 0
             else # file not created
                 gr.msg -e2 "error during download"
-                [[ $TUBES_LIMIT_VERBOSE -gt 0 ]] && cat /tmp/$USER/youtube.error
+                [[ $TUBES_LIMIT_VERBOSE -gt 0 ]] && cat /tmp/youtube.error
                 return 128
             fi
         else
             # yt-dlp error
             gr.msg -e1 "failed get data from youtube"
-            [[ $TUBES_LIMIT_VERBOSE -gt 0 ]] && cat /tmp/$USER/youtube.error
+            [[ $TUBES_LIMIT_VERBOSE -gt 0 ]] && cat /tmp/youtube.error
             return 129
         fi
     fi
 
-    gr.debug "output file: ${save_location}/$filename"
+    gr.debug "output file: ${save_location}/$filename" #!debug
 
     ### video download
     if [[ -f "${save_location}/$filename" ]]; then
@@ -1415,13 +1408,13 @@ youtube.get_media () {
 
     # combine video and audio selections
     selected="$quality+$audio"
-    gr.varlist "debug selected"
+    gr.varlist "debug selected" #!debug
 
     if [[ $GRBL_DEBUG ]]; then 
         yt-dlp --no-playlist $youtube_remote_java $youtube_java \
                -q --progress --ignore-errors --continue --write-auto-sub --sub-lang "$TUBES_YOUTUBE_SUB_LANG" --no-overwrites \
                --output "${save_location}/${filename}" \
-               $selected "$url" 2>/tmp/$USER/youtube.error
+               $selected "$url" 2>/tmp/youtube.error
 
           gr.ask "contunue?" || return 104
     fi 
@@ -1430,7 +1423,7 @@ youtube.get_media () {
     if yt-dlp --no-playlist $youtube_remote_java $youtube_java \
             -q --progress --ignore-errors --continue --write-auto-sub --sub-lang "$TUBES_YOUTUBE_SUB_LANG" --no-overwrites \
            --output "${save_location}/${filename}" \
-            $selected "$url" 2>/tmp/$USER/youtube.error
+            $selected "$url" 2>/tmp/youtube.error
     then
         # check file is created
         if [[ -f ${save_location}/${filename} ]]; then
@@ -1441,13 +1434,13 @@ youtube.get_media () {
         else
             # file not created
             gr.msg -e2 "error during download"
-            [[ $TUBES_LIMIT_VERBOSE -gt 0 ]] && cat /tmp/$USER/youtube.error
+            [[ $TUBES_LIMIT_VERBOSE -gt 0 ]] && cat /tmp/youtube.error
             return 128
         fi
     else
         # yt-dlp error
         gr.msg -e1 "failed get data from youtube"
-        [[ $TUBES_LIMIT_VERBOSE -gt 0 ]] && cat /tmp/$USER/youtube.error
+        [[ $TUBES_LIMIT_VERBOSE -gt 0 ]] && cat /tmp/youtube.error
         return 129
     fi
 }
@@ -1455,15 +1448,27 @@ youtube.get_media () {
 
 youtube.get_audio () {
 # download audio from tube by youtube id
-
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
 
     local id=$1
     local url_base="https://www.youtube.com/watch?v"
+    local save_location=$(pwd)
 
-    # source mount module and mount audio file forlder in cloud
-    # source mount.sh
-    # mount.main audio
+    # Check save location
+    if [[ $TUBES_SAVE_LOCATION ]]; then 
+        
+        if [[ -d  $TUBES_SAVE_LOCATION ]]; then 
+            save_location=$TUBES_SAVE_LOCATION
+        else
+            gr.msg -e1 "$TUBES_SAVE_LOCATION is not exists"
+            if gr.ask "greate it?" ; then 
+                mkdir -p $TUBES_SAVE_LOCATION 
+            else 
+                gr.msg -e "unable to continue, pls. edit $youtube_cfg" 
+                return 123
+            fi
+        fi
+    fi
 
     [[ -d $save_location/new ]] || mkdir -p $save_location/new
 
@@ -1484,18 +1489,17 @@ youtube.get_audio () {
 
 youtube.play () {
 # play input file
-
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
 
     # check is user input url or id
     echo "$@" | grep -q "https://" && base_url="" || base_url="https://www.youtube.com/watch?v="
 
      # debug stuff (TBD remove later)
-    gr.debug "$FUNCNAME save_to_file" "$save_to_file"
-    gr.debug "$FUNCNAME youtube_options" "$youtube_options"
-    gr.debug "$FUNCNAME module_command" "${module_command[@]}"
-    gr.debug "$FUNCNAME mpv_options" "$mpv_options"
-    gr.debug "$FUNCNAME save_location" "$save_location"
+    gr.debug "$FUNCNAME save_to_file" "$save_to_file" #!debug
+    gr.debug "$FUNCNAME youtube_options" "$youtube_options" #!debug
+    gr.debug "$FUNCNAME module_command" "${module_command[@]}" #!debug
+    gr.debug "$FUNCNAME mpv_options" "$mpv_options" #!debug
+    gr.debug "$FUNCNAME save_location" "$save_location" #!debug
 
     # set playing and saving options and generate url
     local media_address="$base_url$1"
@@ -1504,11 +1508,11 @@ youtube.play () {
     gr.msg -c dark_grey "$media_address" # -k $GRBL_AUDIO_INDICATOR_KEY
 
     # get steam and play
-    gr.debug "$FUNCNAME yt-dlp $youtube_options $media_address -o - | mpv $mpv_options -"
+    gr.debug "$FUNCNAME yt-dlp $youtube_options $media_address -o - | mpv $mpv_options -" #!debug
 
     yt-dlp --no-playlist $youtube_remote_java $youtube_java $youtube_options $sing_in_option $media_address -o - 2>$youtube_error | mpv $mpv_options -
     local _error=$?
-    gr.debug "$FUNCNAME _error:$_error"
+    gr.debug "$FUNCNAME _error:$_error" #!debug
 
     # if ! grep 'Sign in to' $youtube_error; then
     #     [[ -f $mpv_error ]] && rm $mpv_error
@@ -1524,8 +1528,8 @@ youtube.play () {
 
 youtube.upgrade() {
 # upgrade needed tools, youtube do changes often and shit causing weird errors
-    
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
+
     youtube.venv
 
     [[ -f /usr/local/bin/yt-dlp ]] && rm /usr/local/bin/yt-dlpq
@@ -1541,8 +1545,7 @@ youtube.upgrade() {
 
 youtube.install() {
 # install requirements
-    
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 # debug
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
     
     local command=$1
     shift 
@@ -1568,7 +1571,7 @@ youtube.install() {
             if [[ -z $install_required ]]; then                 
                 gr.msg -v2 -c green "ok" 
             else
-                if gr.ask "install requrements?" ; then 
+                if gr.ask -h "install requrements?" ; then 
                     GRBL_FORCE=true
                 else
                     return 0        
@@ -1579,13 +1582,14 @@ youtube.install() {
     
     sudo apt-get update
 
+    # ask 'n' install 
     for install in ${apt_require[@]} ; do
-        # hash $install 2>/dev/null && continue # does not check package names but commands
         apt list -i $install 2>/dev/null | grep -q installed && continue
-        gr.ask -h "install $install?" || continue
+        gr.ask -H $install "install $install?" || continue
         sudo apt-get -y install $install
     done
 
+    # setup/active environment
     youtube.venv 
 
     # install tiv
@@ -1639,6 +1643,7 @@ youtube.install() {
 
 youtube.uninstall(){
 # remove requirements
+    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
 
     # remove only youtube special requiderements, leave players etc.
     #[[ -f /usr/bin/yt-dlp ]] && rm -y /usr/bin/yt-dlp
@@ -1651,7 +1656,7 @@ youtube.uninstall(){
 }
 
 if [[ "$1" == "help" ]]; then 
-    GRBL_VERBOSE=3
+    # GRBL_VERBOSE=3
     youtube.help 
     exit 0        
 fi 
@@ -1661,7 +1666,7 @@ youtube.rc
 
 declare -g mpv_options="--input-ipc-server=$TUBES_MPV_SOCKET_FILE "
 [[ $TUBES_LIMIT_VERBOSE -lt 1 ]] && mpv_options="$mpv_options --really-quiet "
-export GRBL_VERBOSE=$TUBES_LIMIT_VERBOSE
+# export GRBL_VERBOSE=$TUBES_LIMIT_VERBOSE
 
 # run main only if run, not sourced
 if [[ ${BASH_SOURCE[0]} == ${0} ]]; then
@@ -1673,7 +1678,7 @@ if [[ ${BASH_SOURCE[0]} == ${0} ]]; then
         gr.msg -e1 "java runtime environment not installed, may have issues to solve youtube problems"
     fi
 
-    gr.varlist "debug GRBL_VERBOSE GRBL_COLOR GRBL_DEBUG TUBES_MPV_SOCKET_FILE TUBES_LIMIT_VERBOSE TUBES_LIMIT_SEARCH_RESULT TUBES_LIMIT_THUMBNAIL_SIZE  TUBES_NOWPLAYING_FILE TUBES_COOKIE_BROWSER TUBES_YOUTUBE_USER TUBES_YOUTUBE_SUB_LANG"
+    gr.varlist "debug GRBL_VERBOSE GRBL_COLOR GRBL_DEBUG TUBES_MPV_SOCKET_FILE TUBES_LIMIT_VERBOSE TUBES_LIMIT_SEARCH_RESULT TUBES_LIMIT_THUMBNAIL_SIZE  TUBES_NOWPLAYING_FILE TUBES_COOKIE_BROWSER TUBES_YOUTUBE_USER TUBES_YOUTUBE_SUB_LANG" #!debug
     
     if ! [[ -f $youtube_data/installed ]]; then 
         gr.msg -h "Need to install some software first"
@@ -1684,3 +1689,4 @@ if [[ ${BASH_SOURCE[0]} == ${0} ]]; then
     youtube.venv && \
     youtube.main $@
 fi
+
