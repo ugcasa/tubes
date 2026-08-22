@@ -414,6 +414,7 @@ youtube.search () {
     # format and printout list of composed search results   
         gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
 
+        # get terminal size
         cols=$(echo "cols" | tput -S) # cols variable has to be available for all search sub functions
         
         # Header for search results
@@ -432,9 +433,8 @@ youtube.search () {
             fi
         fi
 
-        # limit thumbnail size to whatever specified in user conf
-        [[ $cols -gt $TUBES_LIMIT_THUMBNAIL_SIZE ]] && thumb_cols=$TUBES_LIMIT_THUMBNAIL_SIZE || thumb_cols=$cols
-
+        
+        
         # go trough found list items
         for (( i = 0; i < ${#title[@]}; i++ )); do
 
@@ -472,8 +472,22 @@ youtube.search () {
                 gr.msg -c dark_gray "${views[$i]} "
                 # printout descriptions (it any)
                 [[ ${description[$i]} ]] && gr.msg -c gray "${description[$i]} "
+
                 # printout thumbnail
-                [[ $thubnails ]] && tiv -w $thumb_cols "$youtube_data/cache/${id[$i]}.jpg"
+                if [[ $thubnails ]]; then 
+
+                    # tiv isse, -w not working
+                    # limit thumbnail size to whatever specified in user conf        
+                    # if [[ $cols -gt $TUBES_LIMIT_THUMBNAIL_SIZE ]]; then 
+                    #     thumb_cols=$TUBES_LIMIT_THUMBNAIL_SIZE 
+                    # else 
+                    #     thumb_cols=$cols
+                    # fi
+                    # echo "$TUBES_LIMIT_THUMBNAIL_SIZE, $thumb_cols, $cols"
+                    # tiv -w $thumb_cols "$youtube_data/cache/${id[$i]}.jpg"
+                    
+                    tiv "$youtube_data/cache/${id[$i]}.jpg"
+                fi
                 gr.msg
             fi
         done
@@ -566,8 +580,6 @@ youtube.search () {
     # play item
         gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
     
-        # limit thumbnail size
-        cols=$(echo "cols"|tput -S) # update column size
 
         local _error=0
 
@@ -587,10 +599,24 @@ youtube.search () {
         # log what played today
         echo "$(date -d now +%Y-%m-%d-%H:%M:%S) ${id[$item]} ${title[$item]}" >>"$youtube_data/played/$(date -d now +%Y-%m-%d).list"
 
+        # get terminal size
+        cols=$(echo "cols"|tput -S) # update column size
+
         # fetch thumbnail if not done already
         if [[ $thubnails ]] && [[ $TUBES_LIMIT_VERBOSE -ge 1 ]] && [[ ! $save_to_file ]]; then
+
+            # tiv isse, -w not working
+            # limit thumbnail size to whatever specified in user conf        
+            # if [[ $cols -gt $TUBES_LIMIT_THUMBNAIL_SIZE ]]; then 
+            #     thumb_cols=$TUBES_LIMIT_THUMBNAIL_SIZE 
+            # else 
+            #     thumb_cols=$cols
+            # fi
+            # echo "$TUBES_LIMIT_THUMBNAIL_SIZE, $thumb_cols, $cols"
+            # tiv -w $thumb_cols "$youtube_data/cache/${id[$i]}.jpg"
+
             [[ -f $youtube_data/cache/${id[$item]}.jpg ]] || curl -s ${thumb[$item]} --output "$youtube_data/cache/${id[$item]}.jpg"
-            tiv -w $cols "$youtube_data/cache/${id[$item]}.jpg"
+            tiv "$youtube_data/cache/${id[$item]}.jpg"
         fi
 
         #local media_address="https://www.youtube.com${url[$item]}"
@@ -1551,7 +1577,7 @@ youtube.install() {
     local command=$1
     shift 
 
-    local apt_require=(python3-venv mpv ffmpeg detox python3-pip jq pipx imagemagick python3-full g++)
+    local apt_require=(python3-venv mpv ffmpeg detox python3-pip jq pipx imagemagick python3-full g++ libpng-dev)
 
     case $command in 
         
