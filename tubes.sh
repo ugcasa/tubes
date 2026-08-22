@@ -330,6 +330,7 @@ youtube.search () {
     local todo="play"
     local mp4=
     local cols=
+    local logged_in=
     # local youtube_data=$GRBL_DATA/youtube
     [[ $save_to_file ]] && todo="download"
 
@@ -540,28 +541,36 @@ youtube.search () {
         fi
 
         # genrating prompt
+        _prompt=$'\r'""
+
+        # logged in indicator
+        if [[ $logged_in ]]; then 
+            _prompt+="$(gr.msg -n -c green '㏒')" 
+        else
+            _prompt+="$(gr.msg -n -c red '㏒')" 
+        fi
+
         if [[ $cols -lt 6 ]] ; then
-            _prompt=$'\r'""
             _prompt+="$(gr.msg -n -c cyan ${todo:0:1})" 
             _prompt+="$(gr.msg -n -c white ':')" 
-        elif [[ $cols -lt 10 ]] ; then
-            _prompt=$'\r'""
+        elif [[ $cols -lt 10 ]] ; then            
             _prompt+="$(gr.msg -n -c cyan ${todo:0:1}${optimization:0:1})" 
             _prompt+="$(gr.msg -n -c white ':')" 
         elif [[ $cols -lt 25 ]] ; then
-            _prompt=$'\r'""
+            _prompt=""
             _prompt+="$(gr.msg -n -c cyan ${todo:0:2}/${optimization:0:2})" 
             _prompt+="$(gr.msg -n -c white ': ')" 
         elif [[ $cols -lt 60 ]] ; then
-            _prompt=$'\r'"[$last_item/${#title[@]}] "
+            _prompt="[$last_item/${#title[@]}] "
             _prompt+="$(gr.msg -n -c cyan $todo $optimization)" 
             _prompt+="$(gr.msg -n -c white ': ')" 
         else
-            _prompt=$'\r'"[$last_item/${#title[@]}] "
+            _prompt+="[$last_item/${#title[@]}] "
             _prompt+="$(gr.msg -n -c dark_cyan command or number to) "
             _prompt+="$(gr.msg -n -c cyan $todo $optimization)" 
             _prompt+="$(gr.msg -n -c white ': ')" 
         fi
+
 
         # if continue playing is set , wait few second and jump to next item
         if [[ $continue_to_play ]]; then
@@ -685,7 +694,7 @@ youtube.search () {
         # get cookies from firefox and set youtube sing in options for user set in configuration
         # NOTE: this might not work anymore: https://github.com/yt-dlp/yt-dlp/issues/8079
         gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
-
+        
         if ! [[ -f $youtube_data/cookies.txt ]] ; then
             yt-dlp --cookies-from-browser $TUBES_COOKIE_BROWSER --cookies $youtube_data/cookies.txt --skip-download 2>$youtube_error
             gr.msg -c white "cookies saved to $youtube_data/cookies.txt"
@@ -696,13 +705,30 @@ youtube.search () {
             return 122
         fi
 
-        [[ $TUBES_YOUTUBE_PASSWORD ]] \
-            && sing_in_option="-u $TUBES_YOUTUBE_USER -p $TUBES_YOUTUBE_PASSWORD" \
-            || sing_in_option="-u $TUBES_YOUTUBE_USER"
+        [[ -f $youtube_data/cookies.txt ]] && sing_in_option="$sing_in_option --cookies $youtube_data/cookies.txt"
 
-        sing_in_option="$sing_in_option --cookies $youtube_data/cookies.txt"
+        gr.msg -h "Testing login... "
+
+        if  yt-dlp $youtube_remote_java \
+                $youtube_java \
+                $youtube_options \
+                $sing_in_option \
+                https://www.youtube.com/watch?v=2yJgwwDcgV8  --skip-download ; then 
+            
+            gr.msg -nh "Login test "
+            gr.msg -c green "Passed"
+        else 
+            gr.msg -nh "Login test "
+            gr.msg -c red "Failed"
+            gr.msg "Check that:"
+            gr.msg "  - You have cookie in firefox for youtube.com and you have logged in least once"
+            [[ $TUBES_COOKIE_BROWSER ]] || gr.msg "  - in [cookie] chapter 'browser' value is set "
+            gr.msg "$youtube_data/cookies.txt is generated and not empty"
+            gr.msg -N "Then try again"
+        fi 
+
+        logged_in=true
     }
-
 
     # search and printout search results
     [[ $1 ]] && search "$@"
@@ -819,6 +845,7 @@ youtube.search () {
                 if [[ $sing_in_option ]] ; then
                     gr.msg -c dark_grey "removing login options"
                     sing_in_option=
+                    logged_in=
                 else
                     gr.msg -c white "setting $TUBES_YOUTUBE_USER login options"
                     set_sing_in
