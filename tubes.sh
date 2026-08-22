@@ -717,6 +717,7 @@ youtube.search () {
             
             gr.msg -nh "Login test "
             gr.msg -c green "Passed"
+            logged_in=true
         else 
             gr.msg -nh "Login test "
             gr.msg -c red "Failed"
@@ -727,7 +728,6 @@ youtube.search () {
             gr.msg -N "Then try again"
         fi 
 
-        logged_in=true
     }
 
     # search and printout search results
