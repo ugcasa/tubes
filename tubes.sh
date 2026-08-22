@@ -635,13 +635,35 @@ youtube.search () {
         gr.msg -c dark_grey "$media_address"
 
         # this is shown only then debug mote '-d' is flagged (or verbose 4+)
-        if [[ $GRBL_DEBUG ]]; then
-            echo "yt-dlp --no-playlist $youtube_remote_java $youtube_java $youtube_options $sing_in_option $media_address -o - 2>$youtube_error | mpv $mpv_options -"
-            yt-dlp --no-playlist $youtube_remote_java $youtube_java $youtube_options $sing_in_option $media_address -o - | mpv $mpv_options -
-            gr.ask "continue?" || return 192
-        fi
+        # if [[ $GRBL_DEBUG ]]; then
+        #     echo "yt-dlp --no-playlist \
+        #     --extractor-args "youtube:player_client=web,default" \
+        #     -f "ba/b" \
+        #     $youtube_remote_java \
+        #     $youtube_java \
+        #     $youtube_options \
+        #     $sing_in_option \
+        #     $media_address \
+        #     -o - 2>$youtube_error \
+        #     | mpv $mpv_options -"
+        #     #yt-dlp --no-playlist $youtube_remote_java $youtube_java $youtube_options $sing_in_option $media_address -o - | mpv $mpv_options -
+        #     gr.ask "continue?" || return 192
+        # fi
 
-        yt-dlp --no-playlist $youtube_remote_java $youtube_java $youtube_options $sing_in_option $media_address -o - 2>$youtube_error | mpv $mpv_options -
+        # mpv --ytdl-raw-options="remote-components=ejs:github,js-runtimes=deno" --input-ipc-server=/tmp/tubes.mpv.socket "$media_address"
+        # --extractor-args "youtube:player_client=ios,web" \
+        #--extractor-args "youtube:player_client=web,default" \
+        # -f "ba/b" \
+
+        yt-dlp --no-playlist \
+            $youtube_remote_java \
+            $youtube_java \
+            $youtube_options \
+            $sing_in_option \
+            $media_address \
+            -o - 2>$youtube_error \
+            | mpv $mpv_options -
+        
         # in every module, function error is returned to core in continued return chain, and can be processed by core to
         # exits from module function are logged specially old method gr.msg -x 128 exits can cause extra logging, more for lacy prototyping
         _error=$?
@@ -1565,7 +1587,8 @@ youtube.upgrade() {
     sudo wget https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -O /usr/local/bin/yt-dlp
     sudo chmod a+rx /usr/local/bin/yt-dlp
     pip3 install --upgrade pip || rm -r ~/.cache/pip/selfcheck/ && pip3 install --upgrade pip
-    pip3 install --upgrade yt-dlp
+    #pip3 install --upgrade yt-dlp
+    pipx upgrade yt-dlp
     return 0
 }
 
@@ -1616,9 +1639,6 @@ youtube.install() {
         sudo apt-get -y install $install
     done
 
-    # setup/active environment
-    youtube.venv 
-
     # install tiv
     if ! [[ -f /usr/local/bin/tiv ]]; then
         if gr.ask "compile terminal image view (tiv)?"; then
@@ -1630,21 +1650,30 @@ youtube.install() {
         fi
     fi
 
-    ## TODO tähän testeri
+    # setup/active environment
+    youtube.venv 
+
     if gr.ask "install youtube-search?"; then 
         pip3 install --upgrade pip
         pip3 install youtube-search
+
     fi
 
-    # install patched yt-dlp
-    if [[ -f /usr/local/bin/yt-dlp ]]; then 
-        if gr.ask "install patched yt-dlp?"; then 
-            sudo wget https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -O /usr/local/bin/yt-dlp
-            sudo chmod a+rx /usr/local/bin/yt-dlp
-        fi
+    if gr.ask "install yt-dlp?"; then 
+        pipx install "yt-dlp[default,curl-cffi]" --force
+
     fi
+
+    # install latest yt-dlp
+    # if [[ -f /usr/local/bin/yt-dlp ]]; then 
+    #     if gr.ask "install latest yt-dlp?"; then 
+    #         sudo wget https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -O /usr/local/bin/yt-dlp
+    #         sudo chmod a+rx /usr/local/bin/yt-dlp
+    #     fi
+    # fi
     
     touch $youtube_data/installed
+    echo $(date +'%s') >$youtube_data/last_update
    
     gr.ask "Following steps are EXPERIMENTAL, may have issues what comes to security, still go?" || return 123
     
@@ -1700,7 +1729,7 @@ if [[ ${BASH_SOURCE[0]} == ${0} ]]; then
     
     runtime=$(which deno)
     if [[ $runtime ]]; then 
-        youtube_java="--js-runtimes $(which deno)"
+        youtube_java="--js-runtimes deno:$runtime"
     else
         gr.msg -e1 "java runtime environment not installed, may have issues to solve youtube problems"
     fi
@@ -1710,10 +1739,26 @@ if [[ ${BASH_SOURCE[0]} == ${0} ]]; then
     if ! [[ -f $youtube_data/installed ]]; then 
         gr.msg -h "Need to install some software first"
         youtube.install 
-        youtube.upgrade 
+        #youtube.upgrade 
     fi
 
-    youtube.venv && \
+    youtube.venv 
+
+    # force update
+
+    if ! [[ -f $youtube_data/last_update ]]; then 
+        echo 0 >$youtube_data/last_update
+    fi
+
+    last_update=$(cat $youtube_data/last_update)
+    now=$(date +'%s')
+    diff=$(( now - last_update ))
+    
+    if [[ $diff -gt 86400 ]]; then 
+        pipx upgrade yt-dlp
+        echo $(date +'%s') >$youtube_data/last_update
+    fi 
+
     youtube.main $@
 fi
 

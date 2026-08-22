@@ -7,8 +7,8 @@
 
 export GRBL_VERBOSE=2
 export GRBL_COLOR=true
-source color.sh
-source common.sh   
+source ./color.sh
+source ./common.sh   
 
 alias_made=
 base=$HOME/.tubes
@@ -24,19 +24,10 @@ if [[ -f $base/bin/tubes.sh ]]; then
 	else 
 		exit 0
 	fi
-	 
-	if gr.ask "overwrite configs?"; then 
-		rm $base/tubes.cfg
-	fi
-
-	if gr.ask "delete data and logs?"; then 
-		[[ -d $base/cache ]] && rm -r $base/cache 
-		[[ -d $base/logs ]] && rm -r $base/logs
-	fi
 fi
 
 # copy files
-cp tubes.cfg $base
+[[ -f $base/tubes.cfg ]] || cp tubes.cfg $base
 cp tubes.sh color.sh common.sh $base/bin
 chmod +x $base/bin/tubes.sh 
 
@@ -56,7 +47,7 @@ fi
 
 if gr.ask "install required software?"; then 
 	source $base/bin/tubes.sh
-	youtube.install && youtube.upgrade
+	youtube.install #&& youtube.upgrade
 fi
 
 gr.msg -n "tubes installation " ; gr.msg -c green "done"
