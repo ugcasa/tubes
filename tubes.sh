@@ -593,13 +593,14 @@ youtube.search () {
             tiv -w $cols "$youtube_data/cache/${id[$item]}.jpg"
         fi
 
-        local media_address="https://www.youtube.com${url[$item]}"
+        #local media_address="https://www.youtube.com${url[$item]}"
+        local media_address=""https://www.youtube.com/watch?v="${id[$item]}"
 
         # if download selected
         if [[ $save_to_file ]] ; then
             # open repository to select quality separately for video and audio
             gr.debug "download call $media_address" #!debug
-            youtube.get_media $media_address
+            youtube.get_media "$media_address"
             # nothing more to do here?
             return $?
         fi
