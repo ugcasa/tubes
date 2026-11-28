@@ -1213,7 +1213,11 @@ youtube.get_media () {
         gr.ask "contunue?" || return 102
     fi 
 
-    list=( $(yt-dlp --no-playlist -F $url 2>/dev/null | grep "|" ) )
+    list=( $(yt-dlp --no-playlist $youtube_remote_java $youtube_java $sing_in_option -F $url 2>$youtube_error | grep "|" ) )
+    if [[ ${#list[@]} -eq 0 ]]; then
+        gr.msg -e1 "no formats, see error log ('e') — possibly age-restricted: press 'l' to login"
+        [[ $TUBES_LIMIT_VERBOSE -gt 0 ]] && cat $youtube_error
+    fi
     gr.debug "list ok" #!debug
     # make separated lists for video and audio
     for (( i = 0; i < ${#list[@]}; i++ )); do
