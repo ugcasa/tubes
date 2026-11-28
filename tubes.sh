@@ -1215,6 +1215,10 @@ youtube.get_media () {
 
     list=( $(yt-dlp --no-playlist $youtube_remote_java $youtube_java $sing_in_option -F $url 2>$youtube_error | grep "|" ) )
     if [[ ${#list[@]} -eq 0 ]]; then
+        # retry without java/login options in case binary differs mid-call
+        list=( $(yt-dlp --no-playlist -F $url 2>>$youtube_error | grep "|" ) )
+    fi
+    if [[ ${#list[@]} -eq 0 ]]; then
         gr.msg -e1 "no formats, see error log ('e') — possibly age-restricted: press 'l' to login"
         [[ $TUBES_LIMIT_VERBOSE -gt 0 ]] && cat $youtube_error
     fi
@@ -1793,6 +1797,10 @@ if [[ ${BASH_SOURCE[0]} == ${0} ]]; then
     else
         gr.msg -e1 "java runtime environment not installed, may have issues to solve youtube problems"
     fi
+
+    # check that yt-dlp binary actually supports these options (mixed installs happen)
+    yt-dlp --help 2>/dev/null | grep -q -- --remote-components || youtube_remote_java=
+    yt-dlp --help 2>/dev/null | grep -q -- --js-runtimes || youtube_java=
 
     gr.varlist "debug GRBL_VERBOSE GRBL_COLOR GRBL_DEBUG TUBES_MPV_SOCKET_FILE TUBES_LIMIT_VERBOSE TUBES_LIMIT_SEARCH_RESULT TUBES_LIMIT_THUMBNAIL_SIZE  TUBES_NOWPLAYING_FILE TUBES_COOKIE_BROWSER TUBES_YOUTUBE_USER TUBES_YOUTUBE_SUB_LANG" #!debug
     
