@@ -1213,10 +1213,14 @@ youtube.get_media () {
         gr.ask "contunue?" || return 102
     fi 
 
-    list=( $(yt-dlp --no-playlist $youtube_remote_java $youtube_java $sing_in_option -F $url 2>$youtube_error | grep "|" ) )
+    # run yt-dlp with normal word splitting: IFS=$'\n' would pass
+    # $sing_in_option (--cookies <path>) as a single argument
+    yt_raw=$(IFS=$' \t\n'; yt-dlp --no-playlist $youtube_remote_java $youtube_java $sing_in_option -F $url 2>$youtube_error)
+    list=( $(echo "$yt_raw" | grep "|" ) )
     if [[ ${#list[@]} -eq 0 ]]; then
         # retry without java/login options in case binary differs mid-call
-        list=( $(yt-dlp --no-playlist -F $url 2>>$youtube_error | grep "|" ) )
+        yt_raw=$(yt-dlp --no-playlist -F $url 2>>$youtube_error)
+        list=( $(echo "$yt_raw" | grep "|" ) )
     fi
     if [[ ${#list[@]} -eq 0 ]]; then
         gr.msg -e1 "no formats, see error log ('e') — possibly age-restricted: press 'l' to login"
@@ -1339,10 +1343,10 @@ youtube.get_media () {
     # get filename
     # --no-playlist --remote-components ejs:github --js-runtimes $deno
     if [[ $GRBL_DEBUG ]]; then 
-        yt-dlp --no-playlist $youtube_remote_java $youtube_java $quality --print filename $url 
+        yt-dlp --no-playlist $youtube_remote_java $youtube_java $sing_in_option $quality --print filename $url 
         gr.ask "contunue?" || return 103
     fi 
-    local raw_filename=$(yt-dlp --no-playlist $youtube_remote_java $youtube_java $quality --print filename $url 2>/dev/null)
+    local raw_filename=$(yt-dlp --no-playlist $youtube_remote_java $youtube_java $sing_in_option $quality --print filename $url 2>/dev/null)
     gr.debug "raw file name: $raw_filename" #!debug
     
     if ! [[ $raw_filename ]]; then 
@@ -1468,14 +1472,14 @@ youtube.get_media () {
         # download audio and convert it to mp3
    
         if [[ $GRBL_DEBUG ]]; then 
-            yt-dlp --no-playlist $youtube_remote_java $youtube_java \
+            yt-dlp --no-playlist $youtube_remote_java $youtube_java $sing_in_option \
                -q --progress -x --audio-format mp3 --ignore-errors --continue --no-overwrites \
                --output "${save_location}/$base_name.mp3" \
                -f $audio "$url" 2>/tmp/youtube.error
               gr.ask "contunue?" || return 104
         fi 
 
-        if yt-dlp --no-playlist $youtube_remote_java $youtube_java \
+        if yt-dlp --no-playlist $youtube_remote_java $youtube_java $sing_in_option \
                 -q --progress -x --audio-format mp3 --ignore-errors --continue --no-overwrites \
                 --output "${save_location}/$base_name.mp3" \
                 -f $audio "$url" 2>/tmp/youtube.error
@@ -1520,7 +1524,7 @@ youtube.get_media () {
     gr.varlist "debug selected" #!debug
 
     if [[ $GRBL_DEBUG ]]; then 
-        yt-dlp --no-playlist $youtube_remote_java $youtube_java \
+        yt-dlp --no-playlist $youtube_remote_java $youtube_java $sing_in_option \
                -q --progress --ignore-errors --continue --write-auto-sub --sub-lang "$TUBES_YOUTUBE_SUB_LANG" --no-overwrites \
                --output "${save_location}/${filename}" \
                $selected "$url" 2>/tmp/youtube.error
@@ -1529,7 +1533,7 @@ youtube.get_media () {
     fi 
 
     # make download
-    if yt-dlp --no-playlist $youtube_remote_java $youtube_java \
+    if yt-dlp --no-playlist $youtube_remote_java $youtube_java $sing_in_option \
             -q --progress --ignore-errors --continue --write-auto-sub --sub-lang "$TUBES_YOUTUBE_SUB_LANG" --no-overwrites \
            --output "${save_location}/${filename}" \
             $selected "$url" 2>/tmp/youtube.error
