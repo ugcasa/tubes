@@ -1303,10 +1303,10 @@ youtube.get_media () {
 
         # select best quality
         elif [[ $ans == "b" ]] || [[ $ans == "" ]]; then
-            quality="-f $(echo ${video_list[${#video_list[@]}]} | cut -d " " -f1)"
-            resolution="$(echo ${video_list[${#video_list[@]}]} | cut -d " " -f3)"
-            v_size="$(echo ${video_list[${#video_list[@]}]} | cut -d " " -f6 | cut -d "x" -f1)"
-            [[ $v_size == '~' ]] && v_size="$(echo ${video_list[${#video_list[@]}]} | cut -d " " -f7 | cut -d "x" -f1)"
+            quality="-f $(echo ${video_list[-1]} | cut -d " " -f1)"
+            resolution="$(echo ${video_list[-1]} | cut -d " " -f3)"
+            v_size="$(echo ${video_list[-1]} | cut -d " " -f6 | cut -d "x" -f1)"
+            [[ $v_size == '~' ]] && v_size="$(echo ${video_list[-1]} | cut -d " " -f7 | cut -d "x" -f1)"
             v_size=${v_size//'~'/}
             break
 
@@ -1416,8 +1416,8 @@ youtube.get_media () {
             continue
         # select best audio (last on list)
         elif [[ $ans == "b" ]] || [[ $ans == "" ]]; then
-            audio="$(cut -d " " -f1 <<<${audio_list[${#audio_list[@]}]})"
-            a_size="$(echo ${audio_list[${#audio_list[@]}]} | cut -d " " -f6 | cut -d "x" -f1)"
+            audio="$(cut -d " " -f1 <<<${audio_list[-1]})"
+            a_size="$(echo ${audio_list[-1]} | cut -d " " -f6 | cut -d "x" -f1)"
             break
         # select worst audio (first on list)
         elif [[ $ans == "w" ]]; then
