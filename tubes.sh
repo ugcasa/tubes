@@ -167,6 +167,27 @@ youtube.venv () {
         source $HOME/.venv/bin/activate
         gr.msg -v3 -c aqua "actived"
     fi      
+    youtube.upgrade
+}
+
+youtube.upgrade () {
+# keep yt-dlp fresh inside the venv, youtube breaks old extractors fast.
+# throttled: real check at most once per day, quiet unless verbose
+    local last_update=0
+    [[ -f $youtube_data/last_update ]] && last_update=$(cat $youtube_data/last_update)
+    local now=$(date +'%s')
+
+    if (( now - last_update < 86400 )); then
+        return 0
+    fi
+
+    gr.msg -v3 -n "updating yt-dlp.. "
+    if pip3 install --quiet --upgrade yt-dlp >>$youtube_data/pip.log 2>&1; then
+        echo $now >$youtube_data/last_update
+        gr.msg -v3 -c green "done ($(yt-dlp --version 2>/dev/null))"
+    else
+        gr.msg -v3 -c yellow "failed, see $youtube_data/pip.log"
+    fi
 }
 
 youtube.status () {
@@ -1163,7 +1184,11 @@ youtube.get_media () {
     yt-dlp --version >/dev/null || youtube.install
     gr.debug "soft check" #!debug
 
-    deno=$(which deno)
+    export PATH="$HOME/.local/bin:$PATH"
+    deno=$(command -v deno)
+    if [[ -z $deno && -x $HOME/.local/bin/deno ]]; then
+        deno="$HOME/.local/bin/deno"
+    fi
 
     if [[ -z $deno ]]; then 
         gr.msg -e1 "unable to find java runtime, may be unabe to download"
@@ -1602,22 +1627,9 @@ youtube.play () {
 }
 
 
-youtube.upgrade() {
-# upgrade needed tools, youtube do changes often and shit causing weird errors
-    gr.msg -v4 -n -c $__youtube_color "$__youtube [$LINENO] $FUNCNAME: " >&2 ; [[ $GRBL_DEBUG ]] && echo "'$@'" >&2 #!debug
-
-    youtube.venv
-
-    [[ -f /usr/local/bin/yt-dlp ]] && rm /usr/local/bin/yt-dlpq
-
-    # get new version of
-    sudo wget https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -O /usr/local/bin/yt-dlp
-    sudo chmod a+rx /usr/local/bin/yt-dlp
-    pip3 install --upgrade pip || rm -r ~/.cache/pip/selfcheck/ && pip3 install --upgrade pip
-    #pip3 install --upgrade yt-dlp
-    pipx upgrade yt-dlp
-    return 0
-}
+# legacy youtube.upgrade removed: it downloaded a sudo wget binary to /usr/local/bin
+# and used pipx, while yt-dlp lives in the venv. update happens via youtube.venv
+# -> youtube.upgrade (pip3 inside venv, throttled daily).
 
 
 youtube.install() {
@@ -1657,13 +1669,13 @@ youtube.install() {
             ;;
     esac
     
-    sudo apt-get update
+    sudo DEBIAN_FRONTEND=noninteractive apt-get update
 
     # ask 'n' install 
     for install in ${apt_require[@]} ; do
         apt list -i $install 2>/dev/null | grep -q installed && continue
         gr.ask -H $install "install $install?" || continue
-        sudo apt-get -y install $install
+        sudo DEBIAN_FRONTEND=noninteractive apt-get -y install $install
     done
 
     # install tiv
@@ -1718,8 +1730,17 @@ youtube.install() {
 
         if ! [[ -f /tmp/deno.zip ]]; then 
             gr.msg -c yellow "Unable to install java runtime, downloading videos will not work"
+        else
+            if sudo -n true 2>/dev/null; then 
+                sudo unzip -o -d /usr/local/bin /tmp/deno.zip
+            else
+                # no sudo rights, install to user path instead
+                mkdir -p $HOME/.local/bin
+                unzip -o -q /tmp/deno.zip -d $HOME/.local/bin
+                export PATH="$HOME/.local/bin:$PATH"
+                gr.msg -c yellow "deno installed to $HOME/.local/bin, add it to PATH in .bashrc if missing"
+            fi
         fi
-        sudo unzip -d /usr/local/bin /tmp/deno.zip
     fi
 
 }
@@ -1733,7 +1754,11 @@ youtube.uninstall(){
 
     [[ -f /usr/local/bin/yt-dlp ]] && rm -y /usr/local/bin/yt-dlp
     pip3 uninstall youtube-search
-    sudo rm /usr/local/bin/deno
+    if sudo -n true 2>/dev/null && [[ -f /usr/local/bin/deno ]]; then
+        sudo rm /usr/local/bin/deno
+    elif [[ -f $HOME/.local/bin/deno ]]; then
+        rm $HOME/.local/bin/deno
+    fi
     gr.msg -c green "uninstalled"
     rm $youtube_data/installed
 }
@@ -1754,7 +1779,11 @@ declare -g mpv_options="--input-ipc-server=$TUBES_MPV_SOCKET_FILE "
 # run main only if run, not sourced
 if [[ ${BASH_SOURCE[0]} == ${0} ]]; then
     
-    runtime=$(which deno)
+    export PATH="$HOME/.local/bin:$PATH"
+    runtime=$(command -v deno)
+    if [[ -z $runtime && -x $HOME/.local/bin/deno ]]; then
+        runtime="$HOME/.local/bin/deno"
+    fi
     if [[ $runtime ]]; then 
         youtube_java="--js-runtimes deno:$runtime"
     else
@@ -1782,8 +1811,7 @@ if [[ ${BASH_SOURCE[0]} == ${0} ]]; then
     diff=$(( now - last_update ))
     
     if [[ $diff -gt 86400 ]]; then 
-        pipx upgrade yt-dlp
-        echo $(date +'%s') >$youtube_data/last_update
+        youtube.upgrade
     fi 
 
     youtube.main $@
