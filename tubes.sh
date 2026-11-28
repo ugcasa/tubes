@@ -182,7 +182,7 @@ youtube.upgrade () {
     fi
 
     gr.msg -v3 -n "updating yt-dlp.. "
-    if pip3 install --quiet --upgrade yt-dlp >>$youtube_data/pip.log 2>&1; then
+    if pip3 install --quiet --upgrade 'yt-dlp[default,curl-cffi]' >>$youtube_data/pip.log 2>&1; then
         echo $now >$youtube_data/last_update
         gr.msg -v3 -c green "done ($(yt-dlp --version 2>/dev/null))"
     else
